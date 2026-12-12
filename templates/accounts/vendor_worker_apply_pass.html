@@ -1278,7 +1278,7 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
             const url =
                 "{% url 'vendor_worker_aadhaar_lookup' %}"
-                + "?aadhaar_number="
+                + "?aadhaar="
                 + encodeURIComponent(aadhaar);
 
             const response = await fetch(url, {
@@ -1292,7 +1292,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!response.ok) {
                 throw new Error(
-                    data.error || "Unable to verify this Aadhaar number."
+                    data.message ||
+                    data.error ||
+                    "Unable to verify this Aadhaar number."
                 );
             }
 

@@ -1,0 +1,367 @@
+
+{% extends "base.html" %}
+
+{% block title %}New Gate Pass Application | IndianOil{% endblock %}
+
+{% block extra_css %}
+<style>
+    .application-page {
+        max-width: 1100px;
+        margin: 0 auto;
+    }
+
+    .application-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 25px;
+    }
+
+    .application-header h1 {
+        color: #07539b;
+        margin: 0 0 8px;
+        font-size: 27px;
+    }
+
+    .application-header p {
+        color: #718096;
+        margin: 0;
+    }
+
+    .application-card {
+        background: #fff;
+        border: 1px solid #e2eaf2;
+        border-radius: 14px;
+        padding: 30px;
+        box-shadow: 0 8px 28px rgba(20, 55, 90, .06);
+    }
+
+    .application-section-title {
+        color: #07539b;
+        font-size: 17px;
+        margin: 8px 0 20px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #e8edf3;
+    }
+
+    .application-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+    }
+
+    .application-field {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .application-field.full-width {
+        grid-column: 1 / -1;
+    }
+
+    .application-field label {
+        color: #34495e;
+        font-weight: 700;
+        font-size: 14px;
+    }
+
+    .application-field select,
+    .application-field input,
+    .application-field textarea {
+        width: 100%;
+        padding: 13px 14px;
+        border: 1px solid #d5dce5;
+        border-radius: 8px;
+        background: #fff;
+        font: inherit;
+        color: #20354b;
+    }
+
+    .application-field textarea {
+        resize: vertical;
+        min-height: 110px;
+    }
+
+    .application-field select:focus,
+    .application-field input:focus,
+    .application-field textarea:focus {
+        outline: none;
+        border-color: #0756a5;
+        box-shadow: 0 0 0 3px rgba(7, 86, 165, .1);
+    }
+
+    .field-error {
+        color: #c62828;
+        font-size: 13px;
+    }
+
+    .application-error {
+        color: #c62828;
+        background: #fff1f0;
+        padding: 12px 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+    }
+
+    .validity-note {
+        background: #eef6ff;
+        color: #24527b;
+        padding: 14px 16px;
+        border-radius: 8px;
+        margin-top: 18px;
+        font-size: 14px;
+    }
+
+    .application-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: 28px;
+        flex-wrap: wrap;
+    }
+
+    .application-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px 22px;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .application-btn.primary {
+        background: #07539b;
+        color: white;
+    }
+
+    .application-btn.secondary {
+        background: #edf2f7;
+        color: #34495e;
+    }
+
+    .application-btn:hover {
+        opacity: .9;
+    }
+
+    @media (max-width: 700px) {
+        .application-card {
+            padding: 20px;
+        }
+
+        .application-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .application-field.full-width {
+            grid-column: auto;
+        }
+
+        .application-actions {
+            flex-direction: column;
+        }
+
+        .application-btn {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="application-page">
+
+    <div class="application-header">
+        <div>
+            <h1>New Gate Pass Application</h1>
+            <p>Submit a gate pass request for one of your registered workers.</p>
+        </div>
+
+        <a href="{% url 'vendor_application_list' %}"
+           class="application-btn secondary">
+            View Applications
+        </a>
+    </div>
+
+    <div class="application-card">
+
+        <form method="POST" id="applicationForm">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="application-error">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% if form.errors %}
+                <div class="application-error">
+                    Please review the highlighted fields and correct the errors.
+                </div>
+            {% endif %}
+
+            <h3 class="application-section-title">Worker and Officer Details</h3>
+
+            <div class="application-grid">
+
+                <div class="application-field">
+                    <label for="{{ form.worker.id_for_label }}">Select Worker</label>
+                    {{ form.worker }}
+                    {% for error in form.worker.errors %}
+                        <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+
+                <div class="application-field">
+                    <label for="{{ form.assigned_officer.id_for_label }}">IOCL Approving Officer</label>
+                    {{ form.assigned_officer }}
+                    {% for error in form.assigned_officer.errors %}
+                        <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+
+                <div class="application-field">
+                    <label for="{{ form.pass_type.id_for_label }}">Gate Pass Type</label>
+                    {{ form.pass_type }}
+                    {% for error in form.pass_type.errors %}
+                        <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+
+                <div class="application-field full-width">
+                    <label for="{{ form.purpose.id_for_label }}">Purpose of Visit / Work</label>
+                    {{ form.purpose }}
+                    {% for error in form.purpose.errors %}
+                        <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+
+            </div>
+
+            <h3 class="application-section-title" style="margin-top: 30px;">
+                Gate Pass Validity
+            </h3>
+
+            <div class="application-grid">
+
+                <div class="application-field">
+                    <label for="{{ form.requested_start_date.id_for_label }}">Valid From</label>
+                    {{ form.requested_start_date }}
+                    {% for error in form.requested_start_date.errors %}
+                        <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+
+                <div class="application-field">
+                    <label for="{{ form.requested_end_date.id_for_label }}">Valid Until</label>
+                    {{ form.requested_end_date }}
+                    {% for error in form.requested_end_date.errors %}
+                        <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+
+            </div>
+
+            <div class="validity-note">
+                <strong>Validity policy:</strong>
+                The start date cannot be in the past. A gate pass can be requested
+                for a maximum of 7 calendar days, including both the start and end dates.
+            </div>
+
+            <div id="validityMessage" class="field-error" style="margin-top: 12px;"></div>
+
+            <div class="application-actions">
+                <a href="{% url 'vendor_application_list' %}"
+                   class="application-btn secondary">
+                    Cancel
+                </a>
+
+                <button type="submit" class="application-btn primary">
+                    Submit Application
+                </button>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const startInput = document.getElementById("id_requested_start_date");
+    const endInput = document.getElementById("id_requested_end_date");
+    const form = document.getElementById("applicationForm");
+    const message = document.getElementById("validityMessage");
+
+    if (!startInput || !endInput || !form) return;
+
+    function localDateString(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    }
+
+    const today = localDateString(new Date());
+    startInput.min = today;
+
+    function validateDates() {
+        message.textContent = "";
+        endInput.setCustomValidity("");
+
+        if (startInput.value) {
+            endInput.min = startInput.value;
+        } else {
+            endInput.removeAttribute("min");
+        }
+
+        if (!startInput.value || !endInput.value) {
+            return true;
+        }
+
+        const start = new Date(startInput.value + "T00:00:00");
+        const end = new Date(endInput.value + "T00:00:00");
+
+        if (startInput.value < today) {
+            message.textContent = "Start date cannot be in the past.";
+            return false;
+        }
+
+        if (end < start) {
+            message.textContent = "End date cannot be before the start date.";
+            endInput.setCustomValidity(message.textContent);
+            return false;
+        }
+
+        const totalDays = Math.round((end - start) / 86400000) + 1;
+
+        if (totalDays > 7) {
+            message.textContent = "Maximum gate pass validity is 7 days.";
+            endInput.setCustomValidity(message.textContent);
+            return false;
+        }
+
+        message.textContent = `Requested validity: ${totalDays} day(s).`;
+        return true;
+    }
+
+    startInput.addEventListener("change", validateDates);
+    endInput.addEventListener("change", validateDates);
+
+    form.addEventListener("submit", function (event) {
+        if (!validateDates()) {
+            event.preventDefault();
+            endInput.reportValidity();
+        }
+    });
+})();
+</script>
+{% endblock %}

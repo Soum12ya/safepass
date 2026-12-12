@@ -1,0 +1,513 @@
+
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Employee Management | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<div class="employee-page">
+
+    <!-- PAGE HEADER -->
+    <div class="employee-page-header">
+        <div>
+            <span class="employee-eyebrow">ADMINISTRATION</span>
+            <h1>Employee Management</h1>
+            <p>Manage IOCL employee accounts and access.</p>
+        </div>
+
+        <a href="{% url 'admin_employee_create' %}"
+           class="employee-create-button">
+            + Create Employee
+        </a>
+    </div>
+
+    <!-- COMPACT EMPLOYEE STATISTICS -->
+    <div class="employee-stats-grid">
+
+        <article class="employee-stat-card employee-total">
+            <div class="employee-stat-top">
+                <span class="employee-stat-label">TOTAL EMPLOYEES</span>
+                <span class="employee-stat-icon">01</span>
+            </div>
+            <h2>{{ total_employees }}</h2>
+            <p>Registered employees</p>
+        </article>
+
+        <article class="employee-stat-card employee-active">
+            <div class="employee-stat-top">
+                <span class="employee-stat-label">ACTIVE EMPLOYEES</span>
+                <span class="employee-stat-icon">02</span>
+            </div>
+            <h2>{{ active_employees }}</h2>
+            <p>Currently active</p>
+        </article>
+
+        <article class="employee-stat-card employee-inactive">
+            <div class="employee-stat-top">
+                <span class="employee-stat-label">INACTIVE EMPLOYEES</span>
+                <span class="employee-stat-icon">03</span>
+            </div>
+            <h2>{{ inactive_employees }}</h2>
+            <p>Currently inactive</p>
+        </article>
+
+    </div>
+
+    <!-- EMPLOYEE TABLE -->
+    <div class="employee-table-card">
+
+        <div class="employee-table-heading">
+            <div>
+                <h2>Registered Employees</h2>
+                <p>Manage employee accounts and their portal access.</p>
+            </div>
+        </div>
+
+        <div class="employee-table-responsive">
+            <table class="employee-table">
+
+                <thead>
+                    <tr>
+                        <th>IOCL Employee Code</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Department</th>
+                        <th>Designation</th>
+                        <th>Mobile</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for employee in employees %}
+                        <tr>
+                            <td class="employee-code">
+                                {{ employee.employee_id }}
+                            </td>
+
+                            <td>
+                                {{ employee.user.full_name }}
+                            </td>
+
+                            <td>
+                                {{ employee.user.email }}
+                            </td>
+
+                            <td>
+                                {{ employee.department|default:"—" }}
+                            </td>
+
+                            <td>
+                                {{ employee.designation|default:"—" }}
+                            </td>
+
+                            <td>
+                                {{ employee.mobile }}
+                            </td>
+
+                            <td>
+                                {% if employee.is_active and employee.user.is_active %}
+                                    <span class="employee-status employee-status-active">
+                                        Active
+                                    </span>
+                                {% else %}
+                                    <span class="employee-status employee-status-inactive">
+                                        Inactive
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <form method="post"
+                                      action="{% url 'admin_employee_toggle_status' employee.pk %}">
+                                    {% csrf_token %}
+
+                                    {% if employee.is_active and employee.user.is_active %}
+                                        <button type="submit"
+                                                class="employee-action-button employee-deactivate">
+                                            Deactivate
+                                        </button>
+                                    {% else %}
+                                        <button type="submit"
+                                                class="employee-action-button employee-activate">
+                                            Activate
+                                        </button>
+                                    {% endif %}
+                                </form>
+                            </td>
+                        </tr>
+
+                    {% empty %}
+                        <tr>
+                            <td colspan="8" class="employee-empty">
+                                No employee accounts have been created yet.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+<style>
+
+/* =========================================
+   EMPLOYEE MANAGEMENT PAGE
+========================================= */
+
+.employee-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    color: #263445;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.employee-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.employee-eyebrow {
+    display: block;
+    margin-bottom: 5px;
+    color: #ed7d22;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.employee-page-header h1 {
+    margin: 0 0 5px;
+    color: #10477e;
+    font-size: 27px;
+}
+
+.employee-page-header p {
+    margin: 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+/* Compact Create Employee button */
+
+.employee-create-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 39px;
+    padding: 9px 15px;
+    border-radius: 7px;
+    background: #07539b;
+    color: #fff !important;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.employee-create-button:hover {
+    background: #ed7d22;
+    transform: translateY(-2px);
+}
+
+/* =========================================
+   THREE COMPACT STATISTICS CARDS
+========================================= */
+
+.employee-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+    width: 100%;
+    margin-bottom: 19px;
+}
+
+.employee-stat-card {
+    position: relative;
+    min-width: 0;
+    min-height: 112px;
+    padding: 14px 17px;
+    overflow: hidden;
+    border: 1px solid #e2eaf3;
+    border-top: 3px solid #1268ae;
+    border-radius: 11px;
+    background: #fff;
+    box-shadow: 0 3px 11px rgba(25, 55, 90, .04);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.employee-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(25, 55, 90, .07);
+}
+
+.employee-stat-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.employee-stat-label {
+    color: #718096;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .6px;
+}
+
+.employee-stat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 29px;
+    height: 29px;
+    flex: 0 0 29px;
+    border-radius: 8px;
+    background: #e8f2ff;
+    color: #1268ae;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.employee-stat-card h2 {
+    margin: 7px 0 3px;
+    color: #10477e;
+    font-size: 27px;
+    line-height: 1;
+}
+
+.employee-stat-card p {
+    margin: 5px 0 0;
+    color: #718096;
+    font-size: 11px;
+}
+
+/* Total employees */
+
+.employee-total {
+    border-top-color: #1268ae;
+    background: linear-gradient(145deg, #f2f7ff, #fff 75%);
+}
+
+.employee-total .employee-stat-icon {
+    background: #e8f2ff;
+    color: #1268ae;
+}
+
+/* Active employees */
+
+.employee-active {
+    border-top-color: #15966a;
+    background: linear-gradient(145deg, #effaf4, #fff 75%);
+}
+
+.employee-active .employee-stat-icon {
+    background: #e6f7ee;
+    color: #15966a;
+}
+
+.employee-active h2 {
+    color: #15966a;
+}
+
+/* Inactive employees */
+
+.employee-inactive {
+    border-top-color: #dc5555;
+    background: linear-gradient(145deg, #fff3f2, #fff 75%);
+}
+
+.employee-inactive .employee-stat-icon {
+    background: #ffeded;
+    color: #dc5555;
+}
+
+.employee-inactive h2 {
+    color: #dc5555;
+}
+
+/* =========================================
+   EMPLOYEE TABLE
+========================================= */
+
+.employee-table-card {
+    width: 100%;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid #e2eaf3;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(25, 55, 90, .04);
+}
+
+.employee-table-heading {
+    margin-bottom: 14px;
+}
+
+.employee-table-heading h2 {
+    margin: 0 0 5px;
+    color: #10477e;
+    font-size: 17px;
+}
+
+.employee-table-heading p {
+    margin: 0;
+    color: #718096;
+    font-size: 12px;
+}
+
+.employee-table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e5ebf2;
+    border-radius: 9px;
+}
+
+.employee-table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+}
+
+.employee-table thead {
+    background: #f1f6fc;
+}
+
+.employee-table th {
+    padding: 12px 13px;
+    color: #10477e;
+    font-size: 10px;
+    font-weight: 800;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.employee-table td {
+    padding: 12px 13px;
+    border-top: 1px solid #e8edf3;
+    color: #64748b;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.employee-table tbody tr:hover {
+    background: #f8fbff;
+}
+
+.employee-code {
+    color: #10477e !important;
+    font-weight: 700;
+}
+
+/* Employee status labels */
+
+.employee-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.employee-status-active {
+    background: #e8f7ef;
+    color: #15966a;
+}
+
+.employee-status-inactive {
+    background: #fff0ef;
+    color: #dc5555;
+}
+
+/* Activate / deactivate buttons */
+
+.employee-action-button {
+    min-width: 88px;
+    padding: 8px 11px;
+    border: 0;
+    border-radius: 7px;
+    color: #fff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    transition: background .2s ease;
+}
+
+.employee-deactivate {
+    background: #dc3838;
+}
+
+.employee-deactivate:hover {
+    background: #b92525;
+}
+
+.employee-activate {
+    background: #15966a;
+}
+
+.employee-activate:hover {
+    background: #10754f;
+}
+
+.employee-empty {
+    padding: 25px !important;
+    text-align: center;
+    color: #718096 !important;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 650px) {
+
+    .employee-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .employee-stat-card {
+        min-height: 105px;
+        padding: 12px;
+    }
+
+    .employee-page-header h1 {
+        font-size: 23px;
+    }
+
+    .employee-create-button {
+        width: 100%;
+    }
+
+    .employee-table-card {
+        padding: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    .employee-stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+</style>
+
+{% endblock %}

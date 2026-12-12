@@ -1,0 +1,1387 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Add Worker & Apply for Gate Pass | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<div class="vendor-apply-page">
+
+    <!-- PAGE HEADER -->
+    <div class="apply-page-header">
+        <div>
+            <span class="apply-eyebrow">VENDOR WORKSPACE</span>
+            <h1>Add Worker / Apply for Gate Pass</h1>
+            <p>
+                {{ vendor.company_name|default:"Vendor Portal" }}
+                — IOCL Indane LPG Bottling Plant, Karnal
+            </p>
+        </div>
+
+        <a href="{% url 'vendor_dashboard' %}" class="apply-back-link">
+            Back to Dashboard
+        </a>
+    </div>
+
+    <!-- DJANGO MESSAGES -->
+    {% if messages %}
+        <div class="apply-messages">
+            {% for message in messages %}
+                <div class="apply-message">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="apply-notice">
+        <strong>Before you begin:</strong>
+        Enter the worker's Aadhaar number and verify it first.
+        Existing workers belonging to your company will be populated
+        automatically. Review and update their information before
+        submitting a new gate-pass application.
+    </div>
+
+    <form method="POST"
+          enctype="multipart/form-data"
+          id="workerPassForm">
+
+        {% csrf_token %}
+
+        <!-- 1. AADHAAR VERIFICATION -->
+        <section class="apply-card">
+
+            <div class="apply-card-heading">
+                <span class="apply-step">01</span>
+                <div>
+                    <h2>Worker Verification</h2>
+                    <p>Verify whether this worker is already registered under your company.</p>
+                </div>
+            </div>
+
+            <div class="apply-aadhaar-section">
+
+                <label for="{{ worker_form.aadhaar_number.id_for_label }}">
+                    Aadhaar Number <span class="required">*</span>
+                </label>
+
+                <div class="apply-aadhaar-row">
+
+                    <div class="apply-aadhaar-input">
+                        {{ worker_form.aadhaar_number }}
+                    </div>
+
+                    <button type="button"
+                            class="apply-button apply-verify-button"
+                            id="verifyButton">
+                        Verify Worker
+                    </button>
+
+                </div>
+
+                {% for error in worker_form.aadhaar_number.errors %}
+                    <div class="apply-error">{{ error }}</div>
+                {% endfor %}
+
+                <small class="apply-help">
+                    Enter the 12-digit Aadhaar number. Do not include spaces.
+                </small>
+
+            </div>
+
+            <div id="lookupStatus" class="apply-status" aria-live="polite"></div>
+
+        </section>
+
+        <!-- 2. WORKER INFORMATION -->
+        <section class="apply-card">
+
+            <div class="apply-card-heading">
+                <span class="apply-step">02</span>
+                <div>
+                    <h2>Worker Information</h2>
+                    <p>Enter the worker's personal and employment details.</p>
+                </div>
+            </div>
+
+            <div class="apply-grid">
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.full_name.id_for_label }}">
+                        Full Name <span class="required">*</span>
+                    </label>
+                    {{ worker_form.full_name }}
+                    {% for error in worker_form.full_name.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.date_of_birth.id_for_label }}">
+                        Date of Birth <span class="required">*</span>
+                    </label>
+                    {{ worker_form.date_of_birth }}
+                    {% for error in worker_form.date_of_birth.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.gender.id_for_label }}">
+                        Gender <span class="required">*</span>
+                    </label>
+                    {{ worker_form.gender }}
+                    {% for error in worker_form.gender.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.blood_group.id_for_label }}">
+                        Blood Group <span class="required">*</span>
+                    </label>
+                    {{ worker_form.blood_group }}
+                    {% for error in worker_form.blood_group.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.mobile.id_for_label }}">
+                        Mobile Number <span class="required">*</span>
+                    </label>
+                    {{ worker_form.mobile }}
+                    {% for error in worker_form.mobile.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.worker_type.id_for_label }}">
+                        Worker Type <span class="required">*</span>
+                    </label>
+                    {{ worker_form.worker_type }}
+                    {% for error in worker_form.worker_type.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.designation.id_for_label }}">
+                        Designation <span class="required">*</span>
+                    </label>
+                    {{ worker_form.designation }}
+                    {% for error in worker_form.designation.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.joining_date.id_for_label }}">
+                        Joining Date <span class="required">*</span>
+                    </label>
+                    {{ worker_form.joining_date }}
+                    {% for error in worker_form.joining_date.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field apply-field-full">
+                    <label for="{{ worker_form.address.id_for_label }}">
+                        Address <span class="required">*</span>
+                    </label>
+                    {{ worker_form.address }}
+                    {% for error in worker_form.address.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.emergency_contact_name.id_for_label }}">
+                        Emergency Contact Name
+                    </label>
+                    {{ worker_form.emergency_contact_name }}
+                    {% for error in worker_form.emergency_contact_name.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.emergency_contact_mobile.id_for_label }}">
+                        Emergency Contact Mobile
+                    </label>
+                    {{ worker_form.emergency_contact_mobile }}
+                    {% for error in worker_form.emergency_contact_mobile.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <!-- WORKER PHOTO -->
+                <div class="apply-field apply-field-full">
+
+                    <label for="id_photo">
+                        Worker Photograph <span class="required">*</span>
+                    </label>
+
+                    {{ worker_form.photo }}
+
+                    {% for error in worker_form.photo.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+
+                    <small class="apply-help">
+                        Upload an existing photograph or use the camera to capture a new worker photograph.
+                    </small>
+
+                    <div class="apply-camera-controls">
+                        <button type="button"
+                                class="apply-button apply-camera-button"
+                                id="startPhotoCamera">
+                            Open Camera
+                        </button>
+
+                        <button type="button"
+                                class="apply-button apply-capture-button"
+                                id="capturePhoto"
+                                disabled>
+                            Capture Photo
+                        </button>
+
+                        <button type="button"
+                                class="apply-button apply-close-camera-button"
+                                id="stopPhotoCamera"
+                                disabled>
+                            Close Camera
+                        </button>
+                    </div>
+
+                    <div id="photoCameraStatus" class="apply-help" aria-live="polite">
+                        Camera is not active.
+                    </div>
+
+                    <video id="photoCamera"
+                           class="apply-camera-video"
+                           autoplay
+                           playsinline>
+                    </video>
+
+                    <canvas id="photoCanvas" hidden></canvas>
+
+                    <img id="photoPreview"
+                         class="apply-camera-preview"
+                         alt="Captured worker photograph">
+
+                    <div class="apply-photo-note">
+                        The captured photograph will automatically be attached
+                        to the Worker Photograph field.
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- 3. WORKER DOCUMENTS -->
+        <section class="apply-card">
+
+            <div class="apply-card-heading">
+                <span class="apply-step">03</span>
+                <div>
+                    <h2>Worker Documents</h2>
+                    <p>Upload an identity, address or other supporting document.</p>
+                </div>
+            </div>
+
+            <div class="apply-grid">
+
+                <div class="apply-field">
+                    <label for="id_document-document">
+                        Document Type
+                    </label>
+                    {{ document_form.document_type }}
+
+                    {% for error in document_form.document_type.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="id_document-document">
+                        Upload Document
+                    </label>
+                    {{ document_form.document }}
+
+                    {% for error in document_form.document.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+
+                    <small class="apply-help">
+                        Accepted formats: PDF, JPG, JPEG, PNG. Maximum size: 5 MB.
+                    </small>
+                </div>
+
+                <div class="apply-field apply-field-full">
+
+                    <label>Capture Document Using Camera</label>
+
+                    <div class="apply-camera-controls">
+                        <button type="button"
+                                class="apply-button apply-camera-button"
+                                id="startDocumentCamera">
+                            Open Camera
+                        </button>
+
+                        <button type="button"
+                                class="apply-button apply-capture-button"
+                                id="captureDocument"
+                                disabled>
+                            Capture Document
+                        </button>
+
+                        <button type="button"
+                                class="apply-button apply-close-camera-button"
+                                id="stopDocumentCamera"
+                                disabled>
+                            Close Camera
+                        </button>
+                    </div>
+
+                    <div id="documentCameraStatus" class="apply-help" aria-live="polite">
+                        Use your mobile rear camera or desktop webcam.
+                    </div>
+
+                    <video id="documentCamera"
+                           class="apply-camera-video"
+                           autoplay
+                           playsinline>
+                    </video>
+
+                    <canvas id="documentCanvas" hidden></canvas>
+
+                    <img id="documentPreview"
+                         class="apply-camera-preview"
+                         alt="Captured document preview">
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- 4. GATE PASS DETAILS -->
+        <section class="apply-card">
+
+            <div class="apply-card-heading">
+                <span class="apply-step">04</span>
+                <div>
+                    <h2>Gate Pass Details</h2>
+                    <p>Provide the officer and validity details for this application.</p>
+                </div>
+            </div>
+
+            <div class="apply-grid">
+
+                <div class="apply-field apply-field-full">
+                    <label for="{{ pass_form.assigned_officer.id_for_label }}">
+                        Assign IOCL Officer <span class="required">*</span>
+                    </label>
+                    {{ pass_form.assigned_officer }}
+                    {% for error in pass_form.assigned_officer.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ pass_form.pass_type.id_for_label }}">
+                        Pass Type <span class="required">*</span>
+                    </label>
+                    {{ pass_form.pass_type }}
+                    {% for error in pass_form.pass_type.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ pass_form.requested_start_date.id_for_label }}">
+                        Valid From <span class="required">*</span>
+                    </label>
+                    {{ pass_form.requested_start_date }}
+                    {% for error in pass_form.requested_start_date.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ pass_form.requested_end_date.id_for_label }}">
+                        Valid Until <span class="required">*</span>
+                    </label>
+                    {{ pass_form.requested_end_date }}
+                    {% for error in pass_form.requested_end_date.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field apply-field-full">
+                    <label for="{{ pass_form.purpose.id_for_label }}">
+                        Purpose <span class="required">*</span>
+                    </label>
+                    {{ pass_form.purpose }}
+                    {% for error in pass_form.purpose.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+
+            <div id="durationInfo" class="apply-duration-info" aria-live="polite"></div>
+
+        </section>
+
+        <!-- FORM ERRORS -->
+        {% if worker_form.non_field_errors %}
+            <div class="apply-form-errors">
+                {{ worker_form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% if pass_form.non_field_errors %}
+            <div class="apply-form-errors">
+                {{ pass_form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% if document_form.non_field_errors %}
+            <div class="apply-form-errors">
+                {{ document_form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <!-- FORM ACTIONS -->
+        <div class="apply-form-actions">
+
+            <a href="{% url 'vendor_dashboard' %}" class="apply-cancel-button">
+                Cancel
+            </a>
+
+            <button type="submit"
+                    class="apply-submit-button"
+                    id="submitButton">
+                Save Worker & Apply for Pass
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+<style>
+    
+    .vendor-apply-page {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        color: #263445;
+        font-family: Arial, sans-serif;
+        font-size: 15px;
+        box-sizing: border-box;
+    }
+
+
+    .vendor-apply-page *,
+    .vendor-apply-page *::before,
+    .vendor-apply-page *::after {
+        box-sizing: border-box;
+    }
+
+    .apply-page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+        padding: 22px 24px;
+        margin-bottom: 18px;
+        border-radius: 12px;
+        color: #fff;
+        background: linear-gradient(120deg, #063b70, #07539b);
+    }
+
+    .apply-eyebrow {
+        display: inline-block;
+        margin-bottom: 8px;
+        color: #ffbd83;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+    }
+
+    .apply-page-header h1 {
+        margin: 0 0 7px;
+        color: #fff;
+        font-size: 25px;
+        line-height: 1.3;
+    }
+
+    .apply-page-header p {
+        margin: 0;
+        color: #dceafa;
+        line-height: 1.5;
+    }
+
+    .apply-back-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 15px;
+        border: 1px solid rgba(255,255,255,.45);
+        border-radius: 7px;
+        color: #fff !important;
+        text-decoration: none;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .apply-back-link:hover {
+        background: rgba(255,255,255,.12);
+    }
+
+    .apply-notice {
+        padding: 14px 16px;
+        margin-bottom: 18px;
+        border: 1px solid #f1d79e;
+        border-left: 4px solid #ed7d22;
+        border-radius: 8px;
+        background: #fff8e8;
+        color: #765414;
+        line-height: 1.6;
+    }
+
+    .apply-messages {
+        margin-bottom: 15px;
+    }
+
+    .apply-message {
+        padding: 12px 14px;
+        margin-bottom: 8px;
+        border-radius: 7px;
+        background: #eaf3ff;
+        color: #174e86;
+    }
+
+    .apply-card {
+        padding: 22px;
+        margin-bottom: 18px;
+        border: 1px solid #e0e6ed;
+        border-radius: 11px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(25, 45, 70, .035);
+    }
+
+    .apply-card-heading {
+        display: flex;
+        align-items: flex-start;
+        gap: 13px;
+        padding-bottom: 15px;
+        margin-bottom: 19px;
+        border-bottom: 1px solid #e8edf2;
+    }
+
+    .apply-step {
+        display: inline-flex;
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        background: #eaf3ff;
+        color: #07539b;
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .apply-card-heading h2 {
+        margin: 0 0 5px;
+        color: #063b70;
+        font-size: 18px;
+    }
+
+    .apply-card-heading p {
+        margin: 0;
+        color: #64748b;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .apply-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 17px;
+    }
+
+    .apply-field {
+        min-width: 0;
+    }
+
+    .apply-field-full {
+        grid-column: 1 / -1;
+    }
+
+    .vendor-apply-page .apply-field label {
+        display: block;
+        margin-bottom: 7px;
+        color: #344256;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .vendor-apply-page .apply-field input:not([type="checkbox"]),
+    .vendor-apply-page .apply-field select,
+    .vendor-apply-page .apply-field textarea {
+        display: block;
+        width: 100%;
+        min-height: 43px;
+        padding: 10px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        outline: none;
+        background: #fff;
+        color: #263445;
+        font-family: inherit;
+        font-size: 14px;
+    }
+
+    .vendor-apply-page .apply-field textarea {
+        min-height: 95px;
+        resize: vertical;
+    }
+
+    .vendor-apply-page .apply-field input:focus,
+    .vendor-apply-page .apply-field select:focus,
+    .vendor-apply-page .apply-field textarea:focus {
+        border-color: #1268ae;
+        box-shadow: 0 0 0 3px rgba(18, 104, 174, .12);
+    }
+
+    .required {
+        color: #c62828;
+    }
+
+    .apply-help {
+        display: block;
+        margin-top: 6px;
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .apply-error,
+    .apply-form-errors {
+        margin-top: 6px;
+        color: #c62828;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .apply-form-errors {
+        padding: 12px 14px;
+        margin: 0 0 15px;
+        border: 1px solid #f3c4c4;
+        border-radius: 7px;
+        background: #fff0f0;
+    }
+
+    /* =====================================
+       AADHAAR INPUT + VERIFY BUTTON
+    ===================================== */
+
+    .apply-aadhaar-section {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .vendor-apply-page .apply-aadhaar-section > label {
+        display: block;
+        margin-bottom: 8px;
+        color: #344256;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .apply-aadhaar-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 150px;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .apply-aadhaar-input {
+        min-width: 0;
+    }
+
+    .vendor-apply-page .apply-aadhaar-input input {
+        display: block;
+        width: 100%;
+        height: 46px;
+        min-height: 46px;
+        padding: 10px 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        outline: none;
+        background: #fff;
+        color: #263445;
+        font-family: inherit;
+        font-size: 14px;
+    }
+
+    .vendor-apply-page .apply-aadhaar-input input:focus {
+        border-color: #1268ae;
+        box-shadow: 0 0 0 3px rgba(18, 104, 174, .12);
+    }
+
+    .apply-aadhaar-section .apply-help {
+        margin-top: 7px;
+    }
+
+    .apply-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 41px;
+        padding: 10px 15px;
+        border: 0;
+        border-radius: 7px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        transition: background .2s ease;
+    }
+
+    .apply-button:disabled {
+        opacity: .55;
+        cursor: not-allowed;
+    }
+
+    .apply-verify-button {
+        width: 150px;
+        height: 46px;
+        min-height: 46px;
+        padding: 0 12px;
+        background: #063b70;
+        color: #fff;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .apply-verify-button:hover:not(:disabled) {
+        background: #07539b;
+    }
+
+    .apply-camera-controls {
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+        margin-top: 11px;
+    }
+
+    .apply-camera-button {
+        background: #1268ae;
+        color: #fff;
+    }
+
+    .apply-camera-button:hover:not(:disabled) {
+        background: #07539b;
+    }
+
+    .apply-capture-button {
+        background: #ed7d22;
+        color: #fff;
+    }
+
+    .apply-capture-button:hover:not(:disabled) {
+        background: #d96812;
+    }
+
+    .apply-close-camera-button {
+        background: #64748b;
+        color: #fff;
+    }
+
+    .apply-close-camera-button:hover:not(:disabled) {
+        background: #475569;
+    }
+
+    .apply-camera-video,
+    .apply-camera-preview {
+        display: none;
+        width: 100%;
+        max-width: 500px;
+        margin-top: 13px;
+        border-radius: 8px;
+    }
+
+    .apply-camera-video {
+        background: #111;
+    }
+
+    .apply-camera-preview {
+        border: 1px solid #dce3eb;
+    }
+
+    .apply-photo-note {
+        padding: 10px 12px;
+        margin-top: 11px;
+        border-radius: 7px;
+        background: #f1f6fc;
+        color: #52657a;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .apply-status {
+        display: none;
+        padding: 11px 13px;
+        margin-top: 13px;
+        border-radius: 7px;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .apply-status.success {
+        display: block;
+        background: #e8f7ee;
+        color: #176b39;
+    }
+
+    .apply-status.error {
+        display: block;
+        background: #fff0f0;
+        color: #a52222;
+    }
+
+    .apply-status.info {
+        display: block;
+        background: #eaf3ff;
+        color: #174e86;
+    }
+
+    .apply-duration-info {
+        margin-top: 14px;
+        color: #52657a;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .apply-form-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 11px;
+        flex-wrap: wrap;
+        padding: 16px 0 8px;
+    }
+
+    .apply-submit-button,
+    .apply-cancel-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 45px;
+        padding: 12px 19px;
+        border: 0;
+        border-radius: 7px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .apply-submit-button {
+        background: #ed7d22;
+        color: #fff;
+    }
+
+    .apply-submit-button:hover {
+        background: #d96812;
+    }
+
+    .apply-submit-button:disabled {
+        opacity: .6;
+        cursor: not-allowed;
+    }
+
+    .apply-cancel-button {
+        background: #e8edf3;
+        color: #263445 !important;
+    }
+
+    .apply-cancel-button:hover {
+        background: #dce4ed;
+    }
+
+    @media (max-width: 768px) {
+        .apply-page-header {
+            align-items: flex-start;
+        }
+
+        .apply-page-header h1 {
+            font-size: 21px;
+        }
+
+        .apply-card {
+            padding: 17px;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .apply-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .apply-field-full {
+            grid-column: auto;
+        }
+
+        .apply-aadhaar-row {
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .apply-verify-button {
+            width: 100%;
+            height: 44px;
+            min-height: 44px;
+        }
+
+        .apply-camera-controls {
+            display: grid;
+            grid-template-columns: 1fr;
+        }
+
+        .apply-camera-controls .apply-button {
+            width: 100%;
+        }
+
+        .apply-form-actions {
+            flex-direction: column-reverse;
+            align-items: stretch;
+        }
+
+        .apply-submit-button,
+        .apply-cancel-button {
+            width: 100%;
+        }
+
+        .apply-back-link {
+            width: 100%;
+        }
+        
+    }
+</style>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    // --------------------------------------------------
+    // 1. COMMON CAMERA FUNCTIONS
+    // --------------------------------------------------
+
+    async function openCamera(videoElement, facingMode = "environment") {
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+            throw new Error("Camera is unavailable. Use HTTPS or localhost.");
+        }
+
+        return await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: { ideal: facingMode },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            },
+            audio: false
+        });
+    }
+
+    function stopCamera(stream, videoElement) {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+
+        videoElement.srcObject = null;
+        videoElement.style.display = "none";
+    }
+
+    function captureImage(videoElement, canvasElement, callback) {
+        if (!videoElement.videoWidth) {
+            callback(null);
+            return;
+        }
+
+        canvasElement.width = videoElement.videoWidth;
+        canvasElement.height = videoElement.videoHeight;
+
+        const context = canvasElement.getContext("2d");
+
+        context.drawImage(
+            videoElement,
+            0,
+            0,
+            canvasElement.width,
+            canvasElement.height
+        );
+
+        canvasElement.toBlob(function (blob) {
+            callback(blob);
+        }, "image/jpeg", 0.90);
+    }
+
+    function attachCapturedFile(inputElement, blob, filename) {
+        if (!blob || !inputElement) {
+            return false;
+        }
+
+        const file = new File(
+            [blob],
+            filename,
+            { type: "image/jpeg" }
+        );
+
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        inputElement.files = transfer.files;
+
+        return true;
+    }
+
+    // --------------------------------------------------
+    // 2. WORKER PHOTO CAMERA
+    // --------------------------------------------------
+
+    const photoInput = document.getElementById("id_photo");
+    const photoVideo = document.getElementById("photoCamera");
+    const photoCanvas = document.getElementById("photoCanvas");
+    const photoPreview = document.getElementById("photoPreview");
+    const photoStatus = document.getElementById("photoCameraStatus");
+
+    const startPhotoButton = document.getElementById("startPhotoCamera");
+    const capturePhotoButton = document.getElementById("capturePhoto");
+    const stopPhotoButton = document.getElementById("stopPhotoCamera");
+
+    let photoStream = null;
+
+    startPhotoButton.addEventListener("click", async function () {
+        try {
+            if (photoStream) {
+                photoStream.getTracks().forEach(track => track.stop());
+            }
+
+            photoStream = await openCamera(photoVideo, "environment");
+
+            photoVideo.srcObject = photoStream;
+            photoVideo.style.display = "block";
+
+            capturePhotoButton.disabled = false;
+            stopPhotoButton.disabled = false;
+
+            photoStatus.textContent =
+                "Camera active. Position the worker's face clearly.";
+
+        } catch (error) {
+            photoStatus.textContent =
+                "Unable to open camera: " + error.message;
+        }
+    });
+
+    capturePhotoButton.addEventListener("click", function () {
+        captureImage(photoVideo, photoCanvas, function (blob) {
+            if (!blob) {
+                photoStatus.textContent =
+                    "Camera is not ready. Please try again.";
+                return;
+            }
+
+            const success = attachCapturedFile(
+                photoInput,
+                blob,
+                "worker-photo.jpg"
+            );
+
+            if (success) {
+                photoPreview.src = URL.createObjectURL(blob);
+                photoPreview.style.display = "block";
+
+                photoStatus.textContent =
+                    "Worker photograph captured successfully.";
+            }
+        });
+    });
+
+    stopPhotoButton.addEventListener("click", function () {
+        stopCamera(photoStream, photoVideo);
+        photoStream = null;
+
+        capturePhotoButton.disabled = true;
+        stopPhotoButton.disabled = true;
+
+        photoStatus.textContent = "Camera closed.";
+    });
+
+    // --------------------------------------------------
+    // 3. WORKER DOCUMENT CAMERA
+    // --------------------------------------------------
+
+    const documentInput = document.getElementById("id_document-document");
+    const documentVideo = document.getElementById("documentCamera");
+    const documentCanvas = document.getElementById("documentCanvas");
+    const documentPreview = document.getElementById("documentPreview");
+    const documentStatus = document.getElementById("documentCameraStatus");
+
+    const startDocumentButton = document.getElementById("startDocumentCamera");
+    const captureDocumentButton = document.getElementById("captureDocument");
+    const stopDocumentButton = document.getElementById("stopDocumentCamera");
+
+    let documentStream = null;
+
+    startDocumentButton.addEventListener("click", async function () {
+        try {
+            if (documentStream) {
+                documentStream.getTracks().forEach(track => track.stop());
+            }
+
+            documentStream = await openCamera(
+                documentVideo,
+                "environment"
+            );
+
+            documentVideo.srcObject = documentStream;
+            documentVideo.style.display = "block";
+
+            captureDocumentButton.disabled = false;
+            stopDocumentButton.disabled = false;
+
+            documentStatus.textContent =
+                "Camera active. Place the document clearly in front of the camera.";
+
+        } catch (error) {
+            documentStatus.textContent =
+                "Unable to open camera: " + error.message;
+        }
+    });
+
+    captureDocumentButton.addEventListener("click", function () {
+        captureImage(documentVideo, documentCanvas, function (blob) {
+            if (!blob) {
+                documentStatus.textContent =
+                    "Camera is not ready. Please try again.";
+                return;
+            }
+
+            const success = attachCapturedFile(
+                documentInput,
+                blob,
+                "captured-worker-document.jpg"
+            );
+
+            if (success) {
+                documentPreview.src = URL.createObjectURL(blob);
+                documentPreview.style.display = "block";
+
+                documentStatus.textContent =
+                    "Document captured successfully and attached to upload.";
+            }
+        });
+    });
+
+    stopDocumentButton.addEventListener("click", function () {
+        stopCamera(documentStream, documentVideo);
+        documentStream = null;
+
+        captureDocumentButton.disabled = true;
+        stopDocumentButton.disabled = true;
+
+        documentStatus.textContent = "Camera closed.";
+    });
+
+    // --------------------------------------------------
+    // 4. AADHAAR VERIFICATION
+    // --------------------------------------------------
+
+    const verifyButton = document.getElementById("verifyButton");
+    const lookupStatus = document.getElementById("lookupStatus");
+    const aadhaarInput = document.getElementById("id_aadhaar_number");
+
+    function showLookupStatus(message, type) {
+        lookupStatus.textContent = message;
+        lookupStatus.className = "apply-status " + type;
+    }
+
+    function setFieldValue(fieldName, value) {
+        const field = document.getElementById("id_" + fieldName);
+
+        if (field && value !== null && value !== undefined) {
+            field.value = value;
+        }
+    }
+
+    function populateWorker(worker) {
+        const fields = [
+            "full_name",
+            "date_of_birth",
+            "gender",
+            "blood_group",
+            "mobile",
+            "address",
+            "worker_type",
+            "designation",
+            "joining_date",
+            "emergency_contact_name",
+            "emergency_contact_mobile"
+        ];
+
+        fields.forEach(function (field) {
+            setFieldValue(field, worker[field]);
+        });
+
+        photoStatus.textContent =
+            "Existing worker photograph is retained unless you capture or upload a replacement.";
+    }
+
+    verifyButton.addEventListener("click", async function () {
+        const aadhaar = aadhaarInput.value.trim();
+
+        if (!/^\d{12}$/.test(aadhaar)) {
+            showLookupStatus(
+                "Please enter a valid 12-digit Aadhaar number.",
+                "error"
+            );
+            return;
+        }
+
+        verifyButton.disabled = true;
+        verifyButton.textContent = "Verifying...";
+
+        showLookupStatus(
+            "Checking your worker records...",
+            "info"
+        );
+
+        try {
+            const url =
+                "{% url 'vendor_worker_aadhaar_lookup' %}"
+                + "?aadhaar_number="
+                + encodeURIComponent(aadhaar);
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest"
+                }
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Unable to verify this Aadhaar number."
+                );
+            }
+
+            if (data.found) {
+                const worker = data.worker || data;
+
+                populateWorker(worker);
+
+                showLookupStatus(
+                    "Existing worker found. Details have been populated. "
+                    + "Review and update them before submitting.",
+                    "success"
+                );
+
+            } else {
+                showLookupStatus(
+                    "No existing worker found under your vendor account. "
+                    + "Please enter the new worker's details.",
+                    "info"
+                );
+            }
+
+        } catch (error) {
+            showLookupStatus(
+                error.message || "Worker verification failed.",
+                "error"
+            );
+
+        } finally {
+            verifyButton.disabled = false;
+            verifyButton.textContent = "Verify Worker";
+        }
+    });
+
+    // --------------------------------------------------
+    // 5. GATE PASS VALIDITY CALCULATION
+    // --------------------------------------------------
+
+    const startDate = document.getElementById("id_requested_start_date");
+    const endDate = document.getElementById("id_requested_end_date");
+    const durationInfo = document.getElementById("durationInfo");
+
+    function calculateDuration() {
+        if (!startDate.value || !endDate.value) {
+            durationInfo.textContent = "";
+            return;
+        }
+
+        const start = new Date(startDate.value + "T00:00:00");
+        const end = new Date(endDate.value + "T00:00:00");
+
+        const days = Math.round(
+            (end - start) / (1000 * 60 * 60 * 24)
+        ) + 1;
+
+        if (days < 1) {
+            durationInfo.textContent =
+                "End date must be on or after the start date.";
+
+        } else if (days > 7) {
+            durationInfo.textContent =
+                "Maximum allowed validity is 7 days.";
+
+        } else {
+            durationInfo.textContent =
+                "Requested validity: " + days + " day(s).";
+        }
+    }
+
+    startDate.addEventListener("change", calculateDuration);
+    endDate.addEventListener("change", calculateDuration);
+
+    calculateDuration();
+
+    // --------------------------------------------------
+    // 6. STOP CAMERAS WHEN LEAVING THE PAGE
+    // --------------------------------------------------
+
+    window.addEventListener("pagehide", function () {
+        if (photoStream) {
+            photoStream.getTracks().forEach(track => track.stop());
+        }
+
+        if (documentStream) {
+            documentStream.getTracks().forEach(track => track.stop());
+        }
+    });
+
+});
+</script>
+
+{% endblock %}

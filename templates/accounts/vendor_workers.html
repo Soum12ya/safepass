@@ -1,0 +1,187 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Workers | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<section class="dash">
+
+    <!-- PAGE HEADER -->
+    <div class="dashhead">
+        <div>
+            <span class="eyebrow">VENDOR PORTAL</span>
+            <h1>Worker Management</h1>
+            <p>Manage workers registered under your company.</p>
+        </div>
+    </div>
+
+
+    <!-- WORKER STATISTICS -->
+    <div class="stats">
+
+        <article class="stat-card">
+            <span>Total Workers</span>
+            <h2>{{ total_workers }}</h2>
+        </article>
+
+    </div>
+
+
+    <!-- REGISTERED WORKERS -->
+    <article class="content">
+
+        <div class="section-heading">
+            <div>
+                <h2>Registered Workers</h2>
+                <p>Search and manage your registered workers.</p>
+            </div>
+        </div>
+
+
+        <!-- SEARCH AND FILTER -->
+        <form method="get" class="filter-form">
+
+            <input
+                type="search"
+                name="q"
+                value="{{ search }}"
+                placeholder="Search name, worker code, mobile..."
+            >
+
+            <select name="status">
+
+                <option value="">
+                    All Workers
+                </option>
+
+                <option
+                    value="ACTIVE"
+                    {% if selected_status == "ACTIVE" %}selected{% endif %}
+                >
+                    Active
+                </option>
+
+                <option
+                    value="INACTIVE"
+                    {% if selected_status == "INACTIVE" %}selected{% endif %}
+                >
+                    Inactive
+                </option>
+
+            </select>
+
+            <button type="submit" class="btn btn-primary">
+                Search
+            </button>
+
+            <a
+                href="{% url 'vendor_worker_list' %}"
+                class="btn btn-secondary"
+            >
+                Reset
+            </a>
+
+        </form>
+
+
+        <!-- WORKER TABLE -->
+        <div class="tablewrap">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Worker Code</th>
+                        <th>Worker Name</th>
+                        <th>Mobile</th>
+                        <th>Worker Type</th>
+                        <th>Designation</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for worker in workers %}
+
+                        <tr>
+
+                            <td>
+                                {{ worker.worker_code }}
+                            </td>
+
+                            <td>
+                                {{ worker.full_name }}
+                            </td>
+
+                            <td>
+                                {{ worker.mobile }}
+                            </td>
+
+                            <td>
+                                {{ worker.get_worker_type_display }}
+                            </td>
+
+                            <td>
+                                {{ worker.designation }}
+                            </td>
+
+                            <td>
+
+                                {% if worker.is_active %}
+
+                                    <span class="status-pill status-approved">
+                                        Active
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="status-pill status-rejected">
+                                        Inactive
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                            <td>
+                                <a
+                                    href="{% url 'vendor_worker_detail' worker_id=worker.id %}"
+                                    class="table-action"
+                                >
+                                    View
+                                </a>
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="7" class="empty-row">
+                                No workers found.
+
+                                {% if search or selected_status %}
+                                    Try changing your search or filter.
+                                {% else %}
+                                    To register a worker and apply for a gate pass,
+                                    use the Vendor Dashboard.
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </article>
+
+</section>
+
+{% endblock %}

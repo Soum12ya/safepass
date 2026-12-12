@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IndianOil Contractor Worker Identity Pass</title>
+
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 210mm;
+            height: 297mm;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #172033;
+        }
+
+        .page {
+            width: 210mm;
+            height: 297mm;
+            overflow: hidden;
+        }
+
+        .pass-card {
+            width: 210mm;
+            height: 148.5mm;
+            display: flex;
+            overflow: hidden;
+            border: 1.2mm solid #171717;
+            background: #fff;
+        }
+
+        /* LEFT RED IDENTITY PANEL */
+
+        .left-panel {
+            width: 50%;
+            height: 100%;
+            background: #ed1c24;
+            color: #fff;
+            padding: 4mm 5mm 3mm;
+            position: relative;
+        }
+
+        .brand {
+            text-align: center;
+            font-size: 17px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        .brand-hindi {
+            text-align: center;
+            font-size: 11px;
+            margin-top: 2px;
+            font-weight: bold;
+        }
+
+        .plant-name {
+            text-align: center;
+            font-size: 10px;
+            font-weight: bold;
+            margin-top: 3px;
+            line-height: 1.3;
+        }
+
+        .card-heading {
+            text-align: center;
+            font-size: 9px;
+            font-weight: bold;
+            margin-top: 6mm;
+            line-height: 1.35;
+            text-transform: uppercase;
+        }
+
+        .card-content {
+            display: flex;
+            gap: 3mm;
+            margin-top: 5mm;
+        }
+
+        .photo-frame {
+            flex: 0 0 25mm;
+            width: 25mm;
+            height: 31mm;
+            background: #fff;
+            border: 1px solid #fff;
+            overflow: hidden;
+        }
+
+        .photo-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .photo-placeholder {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #555;
+            text-align: center;
+            font-size: 8px;
+            font-weight: bold;
+        }
+
+        .left-details {
+            flex: 1;
+            min-width: 0;
+            font-size: 8.2px;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+
+        .left-details .field {
+            margin-bottom: 1.2mm;
+        }
+
+        .left-details strong {
+            font-weight: 800;
+        }
+
+        .pass-number {
+            margin-top: 4mm;
+            padding-top: 2mm;
+            border-top: 1px solid rgba(255,255,255,.7);
+            font-size: 9px;
+            font-weight: bold;
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+
+        .left-validity {
+            text-align: center;
+            margin-top: 2mm;
+            font-size: 8px;
+            font-weight: bold;
+        }
+
+        .left-signatures {
+            position: absolute;
+            left: 5mm;
+            right: 5mm;
+            bottom: 4mm;
+            display: flex;
+            justify-content: space-between;
+            gap: 3mm;
+        }
+
+        .left-signature {
+            flex: 1;
+            border-top: 1px solid rgba(255,255,255,.8);
+            padding-top: 1.5mm;
+            text-align: center;
+            font-size: 6.5px;
+            font-weight: bold;
+        }
+
+        /* RIGHT WHITE INFORMATION PANEL */
+
+        .right-panel {
+            width: 50%;
+            height: 100%;
+            background: #fff;
+            padding: 7mm 6mm 5mm;
+            position: relative;
+        }
+
+        .right-heading {
+            font-size: 11px;
+            font-weight: 800;
+            line-height: 1.4;
+            text-transform: uppercase;
+            margin-bottom: 5mm;
+        }
+
+        .right-heading span {
+            display: block;
+            font-size: 8px;
+            font-weight: normal;
+            margin-top: 1mm;
+            text-transform: none;
+        }
+
+        .right-details {
+            font-size: 8.5px;
+            line-height: 1.55;
+            overflow-wrap: anywhere;
+        }
+
+        .detail-row {
+            margin-bottom: 2.1mm;
+        }
+
+        .detail-row strong {
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .right-validity {
+            margin-top: 4mm;
+            padding: 3mm;
+            background: #fff3e9;
+            border-left: 1mm solid #ed1c24;
+            font-size: 8px;
+            line-height: 1.5;
+        }
+
+        .right-validity strong {
+            color: #a51c23;
+        }
+
+        .right-signatures {
+            position: absolute;
+            left: 6mm;
+            right: 6mm;
+            bottom: 5mm;
+            display: flex;
+            gap: 5mm;
+        }
+
+        .right-signature {
+            flex: 1;
+            border-top: 1px solid #222;
+            padding-top: 1.5mm;
+            font-size: 7px;
+            text-align: center;
+        }
+
+        /* LOWER HALF OF A4 */
+
+        .lower-blank {
+            width: 210mm;
+            height: 148.5mm;
+            background: #fff;
+        }
+        /* Remove unwanted PDF borders */
+html,
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
+}
+
+.page {
+    width: 210mm !important;
+    height: 297mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+}
+
+.pass-card {
+    width: 210mm !important;
+    height: 148.5mm !important;
+    margin: 0 !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+}
+
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+    </style>
+</head>
+
+<body>
+<div class="page">
+
+    <section class="pass-card">
+
+        <!-- RED LEFT PANEL -->
+        <div class="left-panel">
+
+            <div class="brand">
+                Indian Oil Corporation Limited
+            </div>
+
+            <div class="brand-hindi">
+                इंडियन ऑयल कॉर्पोरेशन लिमिटेड
+            </div>
+
+            <div class="plant-name">
+                (Karnal LPG Bottling Plant)<br>
+                (करनाल एलपीजी बॉटलिंग प्लांट)
+            </div>
+
+            <div class="card-heading">
+                PHOTO IDENTITY CARD FOR CONTRACT WORKER
+            </div>
+
+            <div class="card-content">
+
+                <div class="photo-frame">
+                    {% if worker_photo_data %}
+                        <img
+                            src="{{ worker_photo_data }}"
+                            alt="Worker photograph"
+                        >
+                    {% else %}
+                        <div class="photo-placeholder">
+                            PHOTO<br>NOT AVAILABLE
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="left-details">
+
+                    <div class="field">
+                        <strong>Worker's Name:</strong>
+                        {{ worker.full_name }}
+                    </div>
+
+                    <div class="field">
+                        <strong>Name of Agency:</strong>
+                        {{ vendor.company_name }}
+                    </div>
+
+                    <div class="field">
+                        <strong>Date of Birth:</strong>
+                        {{ worker.date_of_birth|date:"d-m-Y"|default:"Not recorded" }}
+                    </div>
+
+                    <div class="field">
+                        <strong>Designation:</strong>
+                        {{ worker.designation|default:"Not recorded" }}
+                    </div>
+
+                    <div class="field">
+                        <strong>Worker Type:</strong>
+                        {{ worker.get_worker_type_display|default:"Not recorded" }}
+                    </div>
+
+                    <div class="field">
+                        <strong>Blood Group:</strong>
+                        {{ worker.get_blood_group_display|default:"Not recorded" }}
+                    </div>
+
+                    <div class="field">
+                        <strong>Permitted Inside:</strong>
+                        Karnal LPG Bottling Plant
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="pass-number">
+                ID / PASS NO.: {{ gate_pass.pass_number }}
+            </div>
+
+            <div class="left-validity">
+                VALID FROM: {{ gate_pass.valid_from|date:"d-m-Y" }}
+                &nbsp; TO:
+                {{ gate_pass.valid_until|date:"d-m-Y" }}
+            </div>
+
+            <div class="left-signatures">
+                <div class="left-signature">Signature of Holder</div>
+                <div class="left-signature">Signature of Contractor</div>
+                <div class="left-signature">Signature of Authority (IOCL)</div>
+            </div>
+
+        </div>
+
+        <!-- WHITE RIGHT PANEL -->
+        <div class="right-panel">
+
+            <div class="right-heading">
+                THE HOLDER OF THIS IDENTITY CARD IS AN EMPLOYEE OF THE
+                CONTRACTOR AS NAMED BELOW. MAY KINDLY BE PERMITTED
+                THE IOCL LOCATION (KARNAL LPG BOTTLING PLANT).
+
+                <span>
+                    This identity card is valid only for the approved
+                    period and authorized work.
+                </span>
+            </div>
+
+            <div class="right-details">
+
+                <div class="detail-row">
+                    <strong>Order No.:</strong>
+                    {{ application.pk }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Pass Number:</strong>
+                    {{ gate_pass.pass_number }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Officer Name:</strong>
+                    {% if officer and officer.user %}
+                        {{ officer.user.full_name }}
+                    {% else %}
+                        Not available
+                    {% endif %}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Officer Number:</strong>
+                    {% if officer %}
+                        {{ officer.employee_id }}
+                    {% else %}
+                        Not available
+                    {% endif %}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Name of Contractor:</strong>
+                    {{ vendor.company_name }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Worker Code:</strong>
+                    {{ worker.worker_code }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Blood Group:</strong>
+                    {{ worker.get_blood_group_display|default:"Not recorded" }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Pass Type:</strong>
+                    {{ application.get_pass_type_display }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Designation:</strong>
+                    {{ worker.designation|default:"Not recorded" }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Mobile:</strong>
+                    {{ worker.mobile|default:"Not recorded" }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Address of Contractor's Worker:</strong>
+                    {{ worker.address|default:"Not recorded" }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Purpose / Work:</strong>
+                    {{ application.purpose|default:"Not recorded" }}
+                </div>
+
+                <div class="detail-row">
+                    <strong>Medical Fitness:</strong>
+                    {% if has_medical_certificate %}
+                        Medical fitness certificate uploaded
+                    {% else %}
+                        Certificate not uploaded
+                    {% endif %}
+                </div>
+
+            </div>
+
+            <div class="right-validity">
+                <strong>PASS VALIDITY</strong><br>
+
+                From:
+                {{ gate_pass.valid_from|date:"d-m-Y" }}<br>
+
+                To:
+                {{ gate_pass.valid_until|date:"d-m-Y" }}<br>
+
+                <strong>
+                    Issued:
+                    {{ gate_pass.issued_at|date:"d-m-Y" }}
+                </strong>
+            </div>
+
+            <div class="right-signatures">
+                <div class="right-signature">
+                    Authorized IOCL Officer
+                </div>
+
+                <div class="right-signature">
+                    Contractor / Agency
+                </div>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- LOWER HALF IS INTENTIONALLY BLANK -->
+    <div class="lower-blank"></div>
+
+</div>
+</body>
+</html>

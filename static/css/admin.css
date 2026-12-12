@@ -1,0 +1,742 @@
+/* =========================================================
+   IOCL KARNAL GATE PASS PORTAL
+   ADMIN LAYOUT
+   Sidebar + scrollable workspace + footer
+   No top header on Admin pages.
+   ========================================================= */
+
+/* ---------- Admin viewport shell ---------- */
+html,
+body.admin-shell-body {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+}
+
+body.admin-shell-body {
+    overflow: hidden;
+}
+
+body.admin-shell-body .shell {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Admin pages do not use the public top header. */
+body.admin-shell-body .topbar {
+    display: none !important;
+}
+
+/* Alerts stay above the workspace without creating another scroll area. */
+body.admin-shell-body .messages-container {
+    flex: 0 0 auto;
+    width: min(600px, calc(100% - 32px));
+    margin: 12px auto;
+}
+
+/* ---------- Sidebar + workspace row ---------- */
+body.admin-shell-body .admin-layout {
+    display: flex;
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    align-items: stretch;
+}
+
+/* ---------- Sidebar ---------- */
+body.admin-shell-body .admin-sidebar {
+    flex: 0 0 270px;
+    width: 270px;
+    min-width: 270px;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 15px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(255, 255, 255, 0.97);
+    border-right: 1px solid #dce6f1;
+    box-shadow: 5px 0 20px rgba(20, 55, 90, 0.04);
+    position: relative;
+    z-index: 2;
+}
+
+/* IndianOil branding inside the sidebar.
+   Add this link above .sidebar-heading in base.html. */
+.admin-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 8px 8px 20px;
+    margin: 0 0 20px;
+    border-bottom: 1px solid #e5edf5;
+    text-decoration: none;
+}
+
+.admin-sidebar-logo {
+    display: block;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    object-fit: contain;
+}
+
+.admin-sidebar-brand-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.admin-sidebar-brand-info strong {
+    color: #07539b;
+    font-family: "Manrope", sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.admin-sidebar-brand-info small {
+    margin-top: 3px;
+    color: #71839b;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.sidebar-heading {
+    padding: 8px 12px 20px;
+    border-bottom: 1px solid #e7edf5;
+}
+
+.sidebar-eyebrow {
+    color: #e87524;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+}
+
+.sidebar-heading h3 {
+    margin: 7px 0 0;
+    color: #123d68;
+    font-size: 20px;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 22px;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 14px;
+    border-radius: 9px;
+    color: #53677f;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+
+.sidebar-link:hover {
+    color: #07539b;
+    background: #f0f6fc;
+}
+
+.sidebar-link.active {
+    color: #07539b;
+    background: #e8f2fc;
+    box-shadow: inset 3px 0 #07539b;
+}
+
+.sidebar-icon {
+    width: 22px;
+    flex: 0 0 22px;
+    text-align: center;
+    font-size: 20px;
+}
+
+.sidebar-section-label {
+    padding: 20px 13px 7px;
+    color: #91a0b2;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.sidebar-bottom {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding-top: 22px;
+    border-top: 1px solid #e7edf5;
+}
+
+.sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px;
+    margin-bottom: 12px;
+}
+
+.sidebar-user-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: #07539b;
+    font-weight: 800;
+}
+
+.sidebar-user strong,
+.sidebar-user small {
+    display: block;
+}
+
+.sidebar-user strong {
+    color: #1c3552;
+    font-size: 12px;
+}
+
+.sidebar-user small {
+    margin-top: 3px;
+    color: #8292a6;
+    font-size: 11px;
+}
+
+.sidebar-logout {
+    width: 100%;
+    min-height: 43px;
+    padding: 12px 14px;
+    border: 1px solid #f0dada;
+    border-radius: 9px;
+    background: #fff7f7;
+    color: #c93636;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sidebar-logout:hover {
+    background: #ffeded;
+}
+
+/* ---------- Main workspace: this is the ONLY desktop scroll area ---------- */
+/*
+   Important root-cause fix:
+   app.css sets .main-content to display:flex, align-items:center and
+   justify-content:center for login/auth pages. Those rules vertically
+   center admin content and can push its top outside the scroll viewport.
+   Override them here and use a normal block-flow scroll container.
+*/
+body.admin-shell-body .admin-main {
+    display: block !important;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    padding: 30px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    align-items: initial;
+    justify-content: initial;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scroll-behavior: auto;
+    position: relative;
+}
+
+/* Do not let page wrappers add a second vertical layout or hide content. */
+body.admin-shell-body .admin-main > :first-child {
+    margin-top: 0;
+}
+
+body.admin-shell-body .admin-main .dash,
+body.admin-shell-body .admin-main .page-container,
+body.admin-shell-body .admin-main .dashboard-container {
+    display: block;
+    width: 100%;
+    max-width: 1400px;
+    min-width: 0;
+    margin: 0 auto;
+}
+
+body.admin-shell-body .admin-main .table-responsive,
+body.admin-shell-body .admin-main .tablewrap,
+body.admin-shell-body .admin-main .table-container {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+body.admin-shell-body .admin-main .dashboard-actions {
+    display: none;
+}
+
+/* ---------- Footer: separate row below the workspace ---------- */
+body.admin-shell-body .footer {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    position: relative;
+    z-index: 3;
+    padding: 12px 6%;
+    border-top: 1px solid #e2e8f0;
+    background: rgba(255, 255, 255, 0.96);
+}
+
+/* ---------- Scrollbars ---------- */
+body.admin-shell-body .admin-main::-webkit-scrollbar,
+body.admin-shell-body .admin-sidebar::-webkit-scrollbar {
+    width: 8px;
+}
+
+body.admin-shell-body .admin-main::-webkit-scrollbar-track,
+body.admin-shell-body .admin-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+body.admin-shell-body .admin-main::-webkit-scrollbar-thumb,
+body.admin-shell-body .admin-sidebar::-webkit-scrollbar-thumb {
+    background: #c6d5e5;
+    border-radius: 20px;
+}
+
+body.admin-shell-body .admin-main::-webkit-scrollbar-thumb:hover,
+body.admin-shell-body .admin-sidebar::-webkit-scrollbar-thumb:hover {
+    background: #8fa9c4;
+}
+
+/* ---------- Tablet and mobile ---------- */
+@media (max-width: 850px) {
+    html,
+    body.admin-shell-body {
+        height: auto;
+        min-height: 100%;
+    }
+
+    body.admin-shell-body {
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    body.admin-shell-body .shell {
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+
+    body.admin-shell-body .admin-layout {
+        flex: 1 0 auto;
+        height: auto;
+        min-height: 0;
+        flex-direction: column;
+        overflow: visible;
+    }
+
+    body.admin-shell-body .admin-sidebar {
+        flex: 0 0 auto;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        min-height: 0;
+        padding: 14px 15px;
+        overflow: visible;
+        border-right: 0;
+        border-bottom: 1px solid #dce6f1;
+    }
+
+    .admin-sidebar-brand {
+        padding-bottom: 14px;
+        margin-bottom: 12px;
+    }
+
+    .admin-sidebar-logo {
+        width: 42px;
+        height: 42px;
+        flex-basis: 42px;
+    }
+
+    .admin-sidebar-brand-info strong {
+        font-size: 18px;
+    }
+
+    body.admin-shell-body .sidebar-heading {
+        padding: 5px 12px 12px;
+    }
+
+    body.admin-shell-body .sidebar-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        padding-top: 12px;
+    }
+
+    body.admin-shell-body .sidebar-section-label {
+        display: none;
+    }
+
+    body.admin-shell-body .sidebar-link {
+        flex: 1 1 120px;
+        justify-content: center;
+        min-width: 110px;
+        padding: 10px;
+    }
+
+    body.admin-shell-body .sidebar-bottom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 12px;
+        padding-top: 10px;
+    }
+
+    body.admin-shell-body .sidebar-user {
+        margin: 0;
+    }
+
+    body.admin-shell-body .sidebar-bottom form {
+        min-width: 110px;
+    }
+
+    body.admin-shell-body .admin-main {
+        display: block !important;
+        flex: 1 0 auto;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        padding: 22px 16px;
+        overflow: visible;
+    }
+
+    body.admin-shell-body .footer {
+        min-height: 54px;
+        padding: 14px 12px;
+    }
+}
+
+@media (max-width: 600px) {
+    body.admin-shell-body .admin-main {
+        padding: 18px 12px;
+    }
+
+    body.admin-shell-body .sidebar-bottom {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    body.admin-shell-body .sidebar-bottom form {
+        width: 100%;
+    }
+
+    body.admin-shell-body .footer {
+        justify-content: center;
+        text-align: center;
+    }
+
+    body.admin-shell-body .footer-left,
+    body.admin-shell-body .footer-right {
+        justify-content: center;
+    }
+}
+/* Make ADMINISTRATION and PLANT MANAGEMENT labels bold */
+.sidebar-eyebrow,
+.orange {
+    font-weight: 800 !important;
+}
+
+/* Shared sidebar brand */
+.sidebar-brand {
+    padding: 18px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sidebar-brand .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+}
+
+.sidebar-brand .brand-info b {
+    display: block;
+    font-weight: 800;
+}
+
+.sidebar-brand .brand-info small {
+    display: block;
+    line-height: 1.4;
+}
+
+.sidebar-brand .logo {
+    flex-shrink: 0;
+}
+
+/* Employee and admin panel typography */
+.sidebar-eyebrow {
+    font-weight: 800 !important;
+}
+
+.sidebar-heading h3 {
+    font-weight: 800;
+}
+
+#recent-applications {
+    scroll-margin-top: 24px;
+}
+
+
+/* =========================================
+   EMPLOYEE APPLICATION FILTERS
+========================================= */
+
+.application-filter-form {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) minmax(180px, 1fr) auto;
+    align-items: end;
+    gap: 18px;
+    margin-top: 24px;
+}
+
+.application-filter-form .field {
+    margin-bottom: 0;
+}
+
+.application-filter-form input,
+.application-filter-form select {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border: 1px solid #dbe4ef;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.secondary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid #dbe4ef;
+    border-radius: 9px;
+    color: #174675;
+    background: #fff;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+@media (max-width: 900px) {
+    .application-filter-form {
+        grid-template-columns: 1fr;
+    }
+
+    .filter-actions {
+        flex-wrap: wrap;
+    }
+}
+
+/* ==========================================
+   EMPLOYEE APPLICATION LINKS
+========================================== */
+
+.application-id-link {
+    color: #0756a5;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.application-id-link:hover {
+    color: #f47721;
+    text-decoration: underline;
+}
+
+
+/* Employee application details */
+
+.application-detail-page {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.application-detail-page .dashhead {
+    align-items: center;
+}
+
+.application-detail-page .content {
+    padding: 26px;
+}
+
+.application-status-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    border-left: 5px solid #0756a5;
+}
+
+.application-status-card h2 {
+    margin: 8px 0;
+    font-size: 23px;
+    color: #173b63;
+}
+
+.application-status-card p {
+    margin: 0;
+    color: #68788a;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 30px;
+    margin-top: 22px;
+}
+
+.detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.detail-item-full {
+    grid-column: 1 / -1;
+}
+
+.detail-label {
+    color: #718096;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+.detail-item strong {
+    color: #20354b;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.application-detail-page .section-heading {
+    margin-bottom: 8px;
+}
+
+.application-detail-page .section-heading h2 {
+    color: #173b63;
+    margin: 0 0 6px;
+}
+
+.application-detail-page .section-heading p {
+    color: #718096;
+    margin: 0;
+}
+
+.document-note {
+    color: #718096;
+    font-size: 13px;
+    margin-top: 15px;
+    line-height: 1.6;
+}
+
+.empty-state {
+    padding: 25px;
+    text-align: center;
+    background: #f7f9fc;
+    border-radius: 10px;
+    color: #718096;
+}
+
+.review-remarks {
+    margin-top: 22px;
+    padding: 18px;
+    background: #f7f9fc;
+    border-left: 4px solid #f47721;
+    border-radius: 8px;
+}
+
+.review-remarks p {
+    margin: 10px 0 0;
+    color: #34495e;
+    line-height: 1.6;
+}
+
+.issued-pass-card {
+    border-left: 5px solid #16834a;
+}
+
+.application-detail-page .tablewrap {
+    overflow-x: auto;
+}
+
+.application-detail-page table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.application-detail-page th,
+.application-detail-page td {
+    padding: 14px 16px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+@media (max-width: 700px) {
+    .application-detail-page .content {
+        padding: 18px;
+    }
+
+    .application-detail-page .dashhead {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .application-status-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .detail-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .detail-item-full {
+        grid-column: auto;
+    }
+}

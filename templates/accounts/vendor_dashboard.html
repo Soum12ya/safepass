@@ -1,0 +1,764 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Vendor Dashboard | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<section class="dash">
+
+    <!-- DASHBOARD HEADER -->
+    <div class="dashhead vendor-dashhead">
+        <div>
+            <span class="orange">VENDOR WORKSPACE</span>
+            <h1>Welcome, {{ request.user.full_name }}</h1>
+            <p>Manage your company, workers and gate pass activities.</p>
+        </div>
+
+        {% if profile.status == 'ACTIVE' %}
+            <a href="{% url 'vendor_worker_apply_pass' %}"
+               class="vendor-apply-button">
+                + Apply for Pass
+            </a>
+        {% endif %}
+    </div>
+
+    {% if profile.status == 'ACTIVE' %}
+
+        <!-- COMPACT VENDOR VERIFICATION -->
+        <section class="vendor-verification-card">
+            <div>
+                <span class="vendor-card-label">VENDOR VERIFICATION</span>
+                <h2>{{ profile.get_status_display }}</h2>
+                <p>
+                    Your vendor profile is active. You can use the available portal services.
+                </p>
+            </div>
+        </section>
+
+    {% else %}
+
+        <!-- VENDOR VERIFICATION STATUS -->
+        <section class="vendor-verification-card vendor-verification-inactive">
+            <div>
+                <span class="vendor-card-label">VENDOR VERIFICATION</span>
+                <h2>{{ profile.get_status_display }}</h2>
+                <p>
+                    {% if profile.status == 'PENDING' %}
+                        Your profile is awaiting verification.
+                    {% elif profile.status == 'REJECTED' %}
+                        Your vendor profile has been rejected. Contact the plant administrator.
+                    {% elif profile.status == 'SUSPENDED' %}
+                        Your vendor profile is suspended. Contact the plant administrator.
+                    {% elif profile.status == 'NEEDS_CORRECTION' %}
+                        Your application has been returned for correction.
+                    {% else %}
+                        Contact the plant administrator for further information.
+                    {% endif %}
+                </p>
+            </div>
+        </section>
+
+    {% endif %}
+
+    <!-- COMBINED COMPANY + WORKER INFORMATION GRID -->
+    <section class="vendor-overview-grid">
+
+        <!-- COMPANY CODE -->
+        <article class="overview-card overview-orange">
+            <span class="overview-label">VENDOR CODE</span>
+            <h3 class="vendor-code">
+                {{ profile.vendor_code|default:"Pending" }}
+            </h3>
+            <p>Unique company identification</p>
+        </article>
+
+        <!-- COMPANY NAME -->
+        <article class="overview-card overview-blue">
+            <span class="overview-label">REGISTERED COMPANY</span>
+            <h3>{{ profile.company_name }}</h3>
+            <p>{{ profile.get_company_type_display }}</p>
+        </article>
+
+        <!-- EMAIL -->
+        <article class="overview-card overview-green">
+            <span class="overview-label">REGISTERED EMAIL</span>
+            <h3 class="overview-email">{{ request.user.email }}</h3>
+            <p>{{ profile.mobile }}</p>
+        </article>
+
+        {% if profile.status == 'ACTIVE' %}
+
+            <!-- TOTAL WORKERS -->
+            <article class="overview-card overview-stat overview-stat-blue">
+                <span class="overview-label">TOTAL WORKERS</span>
+                <h3>{{ total_workers|default:0 }}</h3>
+                <p>Registered workers</p>
+            </article>
+
+            <!-- ACTIVE WORKERS -->
+            <article class="overview-card overview-stat overview-stat-green">
+                <span class="overview-label">ACTIVE WORKERS</span>
+                <h3>{{ active_workers|default:0 }}</h3>
+                <p>Currently active</p>
+            </article>
+
+            <!-- INACTIVE WORKERS -->
+            <article class="overview-card overview-stat overview-stat-red">
+                <span class="overview-label">INACTIVE WORKERS</span>
+                <h3>{{ inactive_workers|default:0 }}</h3>
+                <p>Currently inactive</p>
+            </article>
+
+        {% endif %}
+
+    </section>
+
+    {% if profile.status == 'ACTIVE' %}
+
+        
+<!-- RECENT GATE PASS APPLICATIONS -->
+
+<article class="content">
+
+    <div class="section-heading">
+        <div>
+            <h2>Recently Submitted Applications</h2>
+            <p>Track the latest gate-pass applications submitted by your company.</p>
+        </div>
+
+        <a href="{% url 'vendor_application_list' %}" class="table-action">
+            View All Applications
+        </a>
+    </div>
+
+    <div class="tablewrap">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Application ID</th>
+                    <th>Worker Name</th>
+                    <th>Pass Type</th>
+                    <th>Approving Officer</th>
+                    <th>Valid From</th>
+                    <th>Valid Until</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for application in recent_applications %}
+
+                    <tr>
+
+                        <td class="table-code">
+                            #{{ application.pk }}
+                        </td>
+
+                        <td>
+                            <strong>{{ application.worker.full_name }}</strong>
+                            <br>
+                            <small>{{ application.worker.worker_code }}</small>
+                        </td>
+
+                        <td>
+                            {{ application.get_pass_type_display }}
+                        </td>
+
+                        <td>
+                            {% if application.assigned_officer %}
+                                {{ application.assigned_officer.employee_id }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if application.issued_pass %}
+                                {{ application.issued_pass.valid_from|date:"d M Y" }}
+                            {% else %}
+                                {{ application.requested_start_date|date:"d M Y" }}
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if application.issued_pass %}
+                                {{ application.issued_pass.valid_until|date:"d M Y" }}
+                            {% else %}
+                                {{ application.requested_end_date|date:"d M Y" }}
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if application.status == 'APPROVED' %}
+                                <span class="badge badge-active">
+                                    Approved
+                                </span>
+
+                            {% elif application.status == 'PENDING' %}
+                                <span class="badge badge-pending">
+                                    Pending
+                                </span>
+
+                            {% elif application.status == 'RETURNED' %}
+                                <span class="badge badge-warning">
+                                    Returned
+                                </span>
+
+                            {% elif application.status == 'REJECTED' %}
+                                <span class="badge badge-danger">
+                                    Rejected
+                                </span>
+
+                            {% else %}
+                                <span class="badge">
+                                    {{ application.get_status_display }}
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+
+                            {% if application.status == "APPROVED" and application.issued_pass %}
+                                {% if application.issued_pass.is_active %}
+                                    <a href="{% url 'gate_pass_pdf' application.issued_pass.pk %}?mode=download"
+                                        class="btn btn-primary">
+                                            <i class="fas fa-download"></i> Download Pass
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted">Pass inactive</span>
+                                {% endif %}
+                            {% else %}
+                                <a href="{% url 'vendor_application_detail' application.pk %}"
+                                    class="btn btn-secondary">
+                                        View Details
+                                </a>
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% if application.review_remarks %}
+                        <tr>
+                            <td colspan="8">
+                                <div class="application-remarks">
+                                    <strong>IOCL Officer Remarks:</strong>
+                                    {{ application.review_remarks }}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endif %}
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="8" class="empty-row">
+                            <div class="empty-state">
+                                <strong>No applications submitted yet.</strong>
+                                <p>Your submitted gate-pass applications will appear here.</p>
+
+                                <a href="{% url 'vendor_worker_apply_pass' %}">
+                                    + Apply for Pass
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+        </table>
+
+    </div>
+
+</article>
+
+
+    {% else %}
+
+        <!-- RESTRICTED VENDOR ACCOUNT -->
+        <article class="content vendor-restriction-card">
+            <h2>Next Step</h2>
+
+            {% if profile.status == 'PENDING' %}
+                <div class="notice">
+                    Your registration is currently under review.
+                    Worker management and gate pass applications will become available after approval.
+                </div>
+            {% elif profile.status == 'REJECTED' %}
+                <div class="notice">
+                    Your registration was rejected. Please contact the plant administrator.
+                </div>
+            {% elif profile.status == 'SUSPENDED' %}
+                <div class="notice">
+                    Your vendor account is suspended. Please contact the plant administrator.
+                </div>
+            {% elif profile.status == 'NEEDS_CORRECTION' %}
+                <div class="notice">
+                    Your registration requires correction. Contact the plant administrator.
+                </div>
+            {% endif %}
+        </article>
+
+    {% endif %}
+
+    <!-- OPERATIONS -->
+    <article class="content operations-card">
+        <div class="section-heading">
+            <div>
+                <h2>Operations Handled</h2>
+                <p>Services selected during company registration.</p>
+            </div>
+        </div>
+
+        <div class="tags">
+            {% for op in profile.operations.all %}
+                <span>{{ op.name }}</span>
+            {% empty %}
+                <p>No operations selected.</p>
+            {% endfor %}
+        </div>
+    </article>
+
+</section>
+
+<style>
+
+/* =====================================
+   DASHBOARD GENERAL
+===================================== */
+
+.dash {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+/* =====================================
+   HEADER AND APPLY BUTTON
+===================================== */
+
+.vendor-dashhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.vendor-apply-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 19px;
+    background: #07539b;
+    color: #fff !important;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: .2s ease;
+}
+
+.vendor-apply-button:hover {
+    background: #ed7d22;
+    transform: translateY(-2px);
+}
+
+/* =====================================
+   VENDOR VERIFICATION
+===================================== */
+
+.vendor-verification-card {
+    width: 100%;
+    padding: 15px 19px;
+    margin-bottom: 15px;
+    border: 1px solid #e2eaf3;
+    border-left: 4px solid #ed7d22;
+    border-radius: 11px;
+    background: #fff;
+    box-shadow: 0 3px 10px rgba(25, 55, 90, .04);
+}
+
+.vendor-card-label {
+    display: block;
+    margin-bottom: 5px;
+    color: #718096;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.vendor-verification-card h2 {
+    margin: 0 0 4px;
+    color: #10477e;
+    font-size: 19px;
+}
+
+.vendor-verification-card p {
+    margin: 0;
+    color: #718096;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.vendor-verification-inactive {
+    border-left-color: #dc5555;
+}
+
+/* =====================================
+   SIX-CARD SINGLE ROW GRID
+===================================== */
+
+.vendor-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 17px;
+}
+
+/* Individual cards */
+
+.overview-card {
+    min-width: 0;
+    min-height: 112px;
+    padding: 14px 13px;
+    border: 1px solid #e3eaf2;
+    border-top: 3px solid #1268ae;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 3px 10px rgba(25, 55, 90, .035);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.overview-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(25, 55, 90, .07);
+}
+
+.overview-label {
+    display: block;
+    margin-bottom: 9px;
+    color: #718096;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .7px;
+    line-height: 1.4;
+}
+
+.overview-card h3 {
+    margin: 0;
+    color: #10477e;
+    font-size: 15px;
+    font-weight: 750;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.overview-card p {
+    margin: 6px 0 0;
+    color: #718096;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+/* Company card colors */
+
+.overview-orange {
+    border-top-color: #ed7d22;
+    background: linear-gradient(145deg, #fff8f1, #fff 75%);
+}
+
+.overview-orange .vendor-code {
+    color: #e66d19;
+}
+
+.overview-blue {
+    border-top-color: #1268ae;
+    background: linear-gradient(145deg, #f3f8ff, #fff 75%);
+}
+
+.overview-green {
+    border-top-color: #15966a;
+    background: linear-gradient(145deg, #f1fbf6, #fff 75%);
+}
+
+.overview-email {
+    font-size: 13px !important;
+}
+
+/* Worker statistics cards */
+
+.overview-stat h3 {
+    font-size: 27px;
+    line-height: 1;
+}
+
+.overview-stat-blue {
+    border-top-color: #1268ae;
+    background: #f2f7ff;
+}
+
+.overview-stat-green {
+    border-top-color: #15966a;
+    background: #effaf4;
+}
+
+.overview-stat-green h3 {
+    color: #15966a;
+}
+
+.overview-stat-red {
+    border-top-color: #dc5555;
+    background: #fff4f3;
+}
+
+.overview-stat-red h3 {
+    color: #dc5555;
+}
+
+/* =====================================
+   RECENT WORKERS
+===================================== */
+
+.recent-workers-card,
+.operations-card,
+.vendor-restriction-card {
+    min-width: 0;
+    padding: 18px;
+    margin-bottom: 15px;
+    border: 1px solid #e3eaf2;
+    border-radius: 11px;
+    background: #fff;
+    box-shadow: 0 3px 10px rgba(25, 55, 90, .035);
+}
+
+.dash .section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 13px;
+}
+
+.dash .section-heading h2 {
+    margin: 0 0 4px;
+    color: #10477e;
+    font-size: 16px;
+}
+
+.dash .section-heading p {
+    margin: 0;
+    color: #718096;
+    font-size: 11px;
+}
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+/* Medium desktop and laptops */
+@media (max-width: 1200px) {
+    .vendor-overview-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* Tablets */
+@media (max-width: 768px) {
+    .vendor-overview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .overview-card {
+        min-height: 105px;
+    }
+
+    .vendor-dashhead {
+        align-items: flex-start;
+    }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+    .vendor-overview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .overview-card {
+        min-height: 100px;
+        padding: 12px 10px;
+    }
+
+    .overview-card h3 {
+        font-size: 13px;
+    }
+
+    .overview-stat h3 {
+        font-size: 24px;
+    }
+
+    .vendor-verification-card {
+        padding: 13px 15px;
+    }
+
+    .vendor-apply-button {
+        width: 100%;
+    }
+
+    .recent-workers-card,
+    .operations-card {
+        padding: 13px;
+    }
+}
+
+/* Very small phones */
+@media (max-width: 340px) {
+    .vendor-overview-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* =====================================
+   VENDOR VERIFICATION STATUS - POLISHED
+===================================== */
+
+.vendor-verification-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+}
+
+.vendor-verification-card::before {
+    content: "";
+    display: block;
+    align-self: stretch;
+    width: 4px;
+    min-width: 4px;
+    border-radius: 8px;
+    background: #15966a;
+}
+
+.vendor-verification-inactive {
+    border-left: 1px solid #e3eaf2;
+    background: linear-gradient(110deg, #fffaf2 0%, #ffffff 72%);
+}
+
+.vendor-verification-inactive::before {
+    background: #ed7d22;
+}
+
+.vendor-verification-card h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+}
+
+.vendor-verification-inactive h2 {
+    color: #a65a08;
+}
+
+.vendor-verification-card p {
+    max-width: 760px;
+}
+
+.vendor-restriction-card {
+    padding: 20px;
+    border-left: 4px solid #ed7d22;
+    background: linear-gradient(135deg, #fffaf3 0%, #ffffff 75%);
+}
+
+.vendor-restriction-card h2 {
+    margin: 0 0 12px;
+    color: #10477e;
+    font-size: 19px;
+}
+
+.vendor-restriction-card .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 14px 16px;
+    color: #79500e;
+    background: #fff5e5;
+    border: 1px solid #f5dfb9;
+    border-left: 3px solid #ed7d22;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.vendor-restriction-card .notice::before {
+    content: "!";
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 21px;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    color: #ffffff;
+    background: #ed7d22;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+@media (max-width: 768px) {
+    .vendor-verification-card {
+        padding: 14px !important;
+        gap: 10px;
+        border-radius: 12px;
+    }
+
+    .vendor-verification-card h2 {
+        font-size: 17px !important;
+    }
+
+    .vendor-verification-card p {
+        font-size: 12px !important;
+        line-height: 1.55;
+    }
+
+    .vendor-restriction-card {
+        padding: 15px !important;
+    }
+
+    .vendor-restriction-card h2 {
+        font-size: 17px;
+    }
+
+    .vendor-restriction-card .notice {
+        padding: 12px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    .vendor-verification-card {
+        align-items: flex-start;
+    }
+
+    .vendor-restriction-card .notice {
+        gap: 8px;
+    }
+}
+
+</style>
+
+{% endblock %}

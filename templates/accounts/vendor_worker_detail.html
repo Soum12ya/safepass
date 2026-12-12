@@ -1,0 +1,255 @@
+
+{% extends 'base.html' %}
+
+{% block title %}{{ worker.full_name }} | IOCL Karnal{% endblock %}
+
+{% block content %}
+<section class="dash">
+
+    <!-- PAGE HEADER -->
+    <div class="dashhead">
+        <div>
+            <span class="eyebrow">VENDOR PORTAL / WORKERS</span>
+            <h1>{{ worker.full_name }}</h1>
+            <p>Worker Code: {{ worker.worker_code }}</p>
+        </div>
+
+        <div>
+            <a href="{% url 'vendor_worker_edit' worker_id=worker.id %}"
+               class="btn btn-primary">
+                Edit Worker
+            </a>
+
+            <a href="{% url 'vendor_worker_list' %}"
+               class="btn btn-secondary">
+                Back
+            </a>
+        </div>
+    </div>
+
+
+    <!-- WORKER INFORMATION -->
+    <article class="content">
+
+        <div class="section-heading">
+            <h2>Worker Information</h2>
+
+            {% if worker.is_active %}
+                <span class="status-pill status-approved">Active</span>
+            {% else %}
+                <span class="status-pill status-rejected">Inactive</span>
+            {% endif %}
+        </div>
+
+        <!-- WORKER PHOTOGRAPH -->
+        <div class="worker-profile-photo">
+            {% if worker.photo %}
+                <img
+                    src="{% url 'vendor_worker_photo' worker_id=worker.id %}"
+                    alt="{{ worker.full_name }} photograph"
+                >
+            {% else %}
+                <p>Worker photograph not uploaded.</p>
+            {% endif %}
+        </div>
+
+        <!-- WORKER DETAILS GRID -->
+        <div class="detail-grid">
+
+            <div class="detail-item">
+                <span class="detail-label">Full Name</span>
+                <strong>{{ worker.full_name }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Worker Code</span>
+                <strong>{{ worker.worker_code }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Date of Birth</span>
+                <strong>{{ worker.date_of_birth|date:"d M Y" }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Gender</span>
+                <strong>{{ worker.get_gender_display }}</strong>
+            </div>
+
+            <!-- BLOOD GROUP -->
+            <div class="detail-item">
+                <span class="detail-label">Blood Group</span>
+                <strong>
+                    {{ worker.get_blood_group_display|default:"Not provided" }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Mobile</span>
+                <strong>{{ worker.mobile }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Worker Type</span>
+                <strong>{{ worker.get_worker_type_display }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Designation</span>
+                <strong>{{ worker.designation }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Joining Date</span>
+                <strong>{{ worker.joining_date|date:"d M Y" }}</strong>
+            </div>
+
+            <!-- MASKED AADHAAR -->
+            <div class="detail-item">
+                <span class="detail-label">Aadhaar Card Number</span>
+                <strong>
+                    {% if worker.aadhaar_last4 %}
+                        XXXX-XXXX-{{ worker.aadhaar_last4 }}
+                    {% else %}
+                        Not provided
+                    {% endif %}
+                </strong>
+            </div>
+
+            <div class="detail-item detail-item-full">
+                <span class="detail-label">Address</span>
+                <strong>{{ worker.address }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Emergency Contact</span>
+                <strong>
+                    {{ worker.emergency_contact_name|default:"—" }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span class="detail-label">Emergency Mobile</span>
+                <strong>
+                    {{ worker.emergency_contact_mobile|default:"—" }}
+                </strong>
+            </div>
+
+        </div>
+    </article>
+
+
+    <!-- WORKER DOCUMENTS -->
+    <article class="content">
+
+        <div class="section-heading">
+            <div>
+                <h2>Worker Documents</h2>
+                <p>
+                    Identity, address, medical and other supporting documents.
+                </p>
+            </div>
+
+            <a
+                href="{% url 'vendor_worker_document_upload' worker_id=worker.id %}"
+                class="btn btn-primary"
+            >
+                + Upload Document
+            </a>
+        </div>
+
+        {% if worker.documents.exists %}
+
+            <div class="tablewrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Document Type</th>
+                            <th>File Name</th>
+                            <th>Uploaded</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for document in worker.documents.all %}
+                            <tr>
+                                <td>
+                                    {{ document.get_document_type_display }}
+                                </td>
+
+                                <td>
+                                    {{ document.original_filename }}
+                                </td>
+
+                                <td>
+                                    {{ document.uploaded_at|date:"d M Y" }}
+                                </td>
+
+                                <td>
+                                    <a
+                                        href="{% url 'vendor_worker_document_download' worker_id=worker.id document_id=document.id %}"
+                                        class="btn btn-secondary"
+                                    >
+                                        Download
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        {% else %}
+
+            <p>
+                No documents uploaded yet. Use Upload Document to add
+                Aadhaar, PAN, identity or other supporting documents.
+            </p>
+
+        {% endif %}
+
+    </article>
+
+
+    <!-- WORKER ACCOUNT STATUS -->
+    <article class="content">
+
+        <h2>Worker Account Status</h2>
+
+        <form
+            method="post"
+            action="{% url 'vendor_worker_toggle_status' worker_id=worker.id %}"
+        >
+            {% csrf_token %}
+
+            {% if worker.is_active %}
+
+                <p>
+                    Deactivate this worker if they are no longer
+                    associated with your company.
+                </p>
+
+                <button type="submit" class="btn btn-secondary">
+                    Deactivate Worker
+                </button>
+
+            {% else %}
+
+                <p>
+                    Reactivate this worker if they are associated
+                    with your company again.
+                </p>
+
+                <button type="submit" class="btn btn-primary">
+                    Activate Worker
+                </button>
+
+            {% endif %}
+
+        </form>
+
+    </article>
+
+</section>
+{% endblock %}

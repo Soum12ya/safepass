@@ -1,0 +1,294 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Vendor Management | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<style>
+    /* Vendor statistics layout */
+    .admin-vendor-page .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin: 22px 0 26px;
+    }
+
+    .admin-vendor-page .stat-card {
+        position: relative;
+        min-height: 125px;
+        padding: 17px 19px;
+        border: 1px solid #e3eaf2;
+        border-top: 4px solid transparent;
+        border-radius: 15px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(20, 55, 90, .05);
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+
+    .admin-vendor-page .stat-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(20, 55, 90, .09);
+    }
+
+    /* Total vendors - Blue */
+    .admin-vendor-page .stat-card:nth-child(1) {
+        background: linear-gradient(135deg, #eaf3ff, #ffffff 85%);
+        border-top-color: #2475c5;
+    }
+
+    /* Pending verification - Orange */
+    .admin-vendor-page .stat-card:nth-child(2) {
+        background: linear-gradient(135deg, #fff0e4, #ffffff 85%);
+        border-top-color: #ed852e;
+    }
+
+    /* Needs correction - Purple */
+    .admin-vendor-page .stat-card:nth-child(3) {
+        background: linear-gradient(135deg, #f2ecff, #ffffff 85%);
+        border-top-color: #8964c7;
+    }
+
+    /* Active vendors - Green */
+    .admin-vendor-page .stat-card:nth-child(4) {
+        background: linear-gradient(135deg, #e7f7ee, #ffffff 85%);
+        border-top-color: #159765;
+    }
+
+    .admin-vendor-page .stat-card .stat-icon {
+        display: inline-flex;
+        width: 36px;
+        height: 36px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 800;
+        margin-bottom: 9px;
+    }
+
+    .admin-vendor-page .stat-card:nth-child(1) .stat-icon {
+        background: #dcecff;
+        color: #1260a8;
+    }
+
+    .admin-vendor-page .stat-card:nth-child(2) .stat-icon {
+        background: #ffe6d3;
+        color: #df6c16;
+    }
+
+    .admin-vendor-page .stat-card:nth-child(3) .stat-icon {
+        background: #e9deff;
+        color: #7950b6;
+    }
+
+    .admin-vendor-page .stat-card:nth-child(4) .stat-icon {
+        background: #d8f2e3;
+        color: #138653;
+    }
+
+    .admin-vendor-page .stat-card small {
+        display: block;
+        color: #687b94;
+        font-size: 14px;
+        font-weight: 650;
+        margin-bottom: 7px;
+    }
+
+    .admin-vendor-page .stat-card b {
+        display: block;
+        color: #10477e;
+        font-size: 29px;
+        line-height: 1.1;
+        font-weight: 800;
+    }
+
+    .admin-vendor-page .stat-card:nth-child(2) b {
+        color: #df6c16;
+    }
+
+    .admin-vendor-page .stat-card:nth-child(3) b {
+        color: #7950b6;
+    }
+
+    .admin-vendor-page .stat-card:nth-child(4) b {
+        color: #138653;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+        .admin-vendor-page .stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 520px) {
+        .admin-vendor-page .stats {
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .admin-vendor-page .stat-card {
+            min-height: 112px;
+            padding: 13px;
+        }
+
+        .admin-vendor-page .stat-card b {
+            font-size: 24px;
+        }
+
+        .admin-vendor-page .stat-card small {
+            font-size: 12px;
+        }
+    }
+</style>
+
+<section class="dash admin-vendor-page">
+
+    <div class="dashhead">
+        <div>
+            <span class="orange">PLANT MANAGEMENT</span>
+            <h1>Vendor Management</h1>
+            <p>Review and manage registered vendors and contractors.</p>
+        </div>
+
+        <a href="{% url 'admin_dashboard' %}" class="secondary">
+            ← Dashboard
+        </a>
+    </div>
+
+    <!-- VENDOR STATISTICS -->
+    <div class="stats">
+
+        <article class="stat-card">
+            <span class="stat-icon">01</span>
+            <small>Total vendors</small>
+            <b>{{ total_vendors }}</b>
+        </article>
+
+        <article class="stat-card">
+            <span class="stat-icon">02</span>
+            <small>Pending verification</small>
+            <b>{{ pending_vendors }}</b>
+        </article>
+
+        <article class="stat-card">
+            <span class="stat-icon">03</span>
+            <small>Needs correction</small>
+            <b>{{ correction_vendors }}</b>
+        </article>
+
+        <article class="stat-card">
+            <span class="stat-icon">04</span>
+            <small>Active vendors</small>
+            <b>{{ active_vendors }}</b>
+        </article>
+
+    </div>
+
+    <!-- REGISTERED VENDORS -->
+    <article class="content">
+
+        <div class="section-heading">
+            <div>
+                <h2>Registered vendors</h2>
+                <p>Search by vendor code, company, contact or email.</p>
+            </div>
+        </div>
+
+        <form method="get" class="vendor-filter">
+
+            <input
+                type="search"
+                name="q"
+                value="{{ search }}"
+                placeholder="Search vendors..."
+                aria-label="Search vendors"
+            >
+
+            <select name="status" aria-label="Filter by status">
+                <option value="">All statuses</option>
+
+                {% for value, label in status_choices %}
+                    <option
+                        value="{{ value }}"
+                        {% if selected_status == value %}selected{% endif %}
+                    >
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="primary">
+                Search
+            </button>
+
+            <a href="{% url 'admin_vendor_list' %}" class="secondary">
+                Clear
+            </a>
+
+        </form>
+
+        <div class="tablewrap">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Vendor code</th>
+                        <th>Company</th>
+                        <th>Contact person</th>
+                        <th>Email</th>
+                        <th>Registered</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for vendor in vendors %}
+                        <tr>
+                            <td class="table-code">
+                                {{ vendor.vendor_code|default:"—" }}
+                            </td>
+
+                            <td>{{ vendor.company_name }}</td>
+                            <td>{{ vendor.contact_person }}</td>
+                            <td>{{ vendor.user.email }}</td>
+
+                            <td>
+                                {{ vendor.created_at|date:"d M Y" }}
+                            </td>
+
+                            <td>
+                                <span class="status-pill status-{{ vendor.status|lower }}">
+                                    {{ vendor.get_status_display }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <a
+                                    class="table-action"
+                                    href="{% url 'admin_vendor_detail' vendor.id %}"
+                                >
+                                    View details →
+                                </a>
+                            </td>
+                        </tr>
+
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="empty-row">
+                                No vendors found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        </div>
+
+    </article>
+
+</section>
+
+{% endblock %}

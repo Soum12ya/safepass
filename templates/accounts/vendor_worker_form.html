@@ -1,0 +1,99 @@
+
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }} | IOCL Karnal{% endblock %}
+
+{% block content %}
+<section class="dash">
+
+    <div class="dashhead">
+        <div>
+            <span class="eyebrow">VENDOR PORTAL</span>
+            <h1>{{ page_title }}</h1>
+            <p>Enter the worker's personal and employment information.</p>
+        </div>
+
+        <a href="{% url 'vendor_worker_list' %}" class="btn btn-secondary">
+            &larr; Back to Workers
+        </a>
+    </div>
+
+    <article class="content worker-form-card">
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <h2>Personal Information</h2>
+
+            <div class="worker-form-grid">
+
+                {% for field in form %}
+                    {% if field.name != 'aadhaar_number' %}
+                        <div class="form-field {% if field.name == 'address' %}form-field-full{% endif %}">
+
+                            <label for="{{ field.id_for_label }}">
+                                {{ field.label }}
+                                {% if field.field.required %}
+                                    <span>*</span>
+                                {% endif %}
+                            </label>
+
+                            {{ field }}
+
+                            {% if field.help_text %}
+                                <small>{{ field.help_text }}</small>
+                            {% endif %}
+
+                            {% for error in field.errors %}
+                                <small class="field-error">{{ error }}</small>
+                            {% endfor %}
+
+                        </div>
+                    {% endif %}
+                {% endfor %}
+
+                <!-- Aadhaar Number Field -->
+                <div class="form-field">
+
+                    <label for="{{ form.aadhaar_number.id_for_label }}">
+                        Aadhaar Card Number <span>*</span>
+                    </label>
+
+                    {{ form.aadhaar_number }}
+
+                    {% if form.aadhaar_number.help_text %}
+                        <small class="field-help">
+                            {{ form.aadhaar_number.help_text }}
+                        </small>
+                    {% endif %}
+
+                    {% for error in form.aadhaar_number.errors %}
+                        <small class="field-error">{{ error }}</small>
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+            <div class="form-actions">
+                <a href="{% url 'vendor_worker_list' %}" class="btn btn-secondary">
+                    Cancel
+                </a>
+
+                <button type="submit" class="btn btn-primary">
+                    {{ button_text }}
+                </button>
+            </div>
+
+        </form>
+
+    </article>
+
+</section>
+{% endblock %}

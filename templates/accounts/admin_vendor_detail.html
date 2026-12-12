@@ -1,0 +1,475 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Vendor Details | IOCL Karnal{% endblock %}
+
+
+{% block extra_css %}
+<style>
+    /* Vendor detail page */
+    .vendor-detail-page {
+        width: 100%;
+        min-width: 0;
+        padding-bottom: 24px;
+    }
+
+    .vendor-detail-page .dashhead {
+        align-items: flex-start;
+        margin-bottom: 24px;
+        gap: 20px;
+    }
+
+    .vendor-detail-page .dashhead h1 {
+        overflow-wrap: anywhere;
+    }
+
+    .vendor-detail-page .status {
+        margin-bottom: 24px;
+    }
+
+    .vendor-detail-page .content {
+        margin-bottom: 20px;
+        min-width: 0;
+    }
+
+    .vendor-detail-page .detail-grid {
+        min-width: 0;
+    }
+
+    .vendor-detail-page .detail-item strong {
+        overflow-wrap: anywhere;
+    }
+
+    .vendor-detail-page .tablewrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .vendor-detail-page .review-form {
+        max-width: 700px;
+    }
+
+    @media (max-width: 700px) {
+        .vendor-detail-page .dashhead {
+            flex-direction: column;
+        }
+
+        .vendor-detail-page .dashhead > a {
+            width: fit-content;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<section class="dash vendor-detail-page" id="vendor-detail-top">
+
+
+    <!-- PAGE HEADING -->
+
+    <div class="dashhead">
+
+        <div>
+
+            <span class="orange">VENDOR REVIEW</span>
+
+            <h1>{{ vendor.company_name }}</h1>
+
+            <p>
+                Vendor code:
+                <strong>
+                    {{ vendor.vendor_code|default:"Not assigned" }}
+                </strong>
+            </p>
+
+        </div>
+
+        <a href="{% url 'admin_vendor_list' %}" class="secondary">
+            ← Back to vendors
+        </a>
+
+    </div>
+
+
+
+    <!-- CURRENT STATUS -->
+
+    <div class="status">
+
+        <div class="status-info">
+
+            <span class="status-label">
+                CURRENT VERIFICATION STATUS
+            </span>
+
+            <h2>{{ vendor.get_status_display }}</h2>
+
+            {% if vendor.reviewed_at %}
+
+                <p>
+                    Last reviewed on
+                    {{ vendor.reviewed_at|date:"d M Y, h:i A" }}
+                    by
+                    {{ vendor.reviewed_by.full_name|default:"Plant Manager" }}.
+                </p>
+
+            {% else %}
+
+                <p>This vendor has not yet been reviewed.</p>
+
+            {% endif %}
+
+        </div>
+
+        <span class="status-pill status-{{ vendor.status|lower }}">
+            {{ vendor.get_status_display }}
+        </span>
+
+    </div>
+
+
+
+    <!-- COMPANY INFORMATION -->
+
+    <article class="content">
+
+        <h2>Company information</h2>
+
+        <div class="detail-grid">
+
+            <div class="detail-item">
+                <span>Company name</span>
+                <strong>{{ vendor.company_name }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Company type</span>
+                <strong>{{ vendor.get_company_type_display }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Vendor code</span>
+                <strong>
+                    {{ vendor.vendor_code|default:"Not assigned" }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Registration date</span>
+                <strong>
+                    {{ vendor.created_at|date:"d M Y, h:i A" }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>GST number</span>
+                <strong>
+                    {{ vendor.gst_number|default:"Not provided" }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>PAN number</span>
+                <strong>
+                    {{ vendor.pan_number|default:"Not provided" }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Contact person</span>
+                <strong>{{ vendor.contact_person }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Mobile number</span>
+                <strong>{{ vendor.mobile }}</strong>
+            </div>
+
+            <div class="detail-item full">
+                <span>Registered email</span>
+                <strong>{{ vendor.user.email }}</strong>
+            </div>
+
+            <div class="detail-item full">
+                <span>Company address</span>
+                <strong>{{ vendor.address|linebreaksbr }}</strong>
+            </div>
+
+        </div>
+
+    </article>
+
+
+
+    <!-- OPERATIONS HANDLED -->
+
+    <article class="content">
+
+        <h2>Operations handled</h2>
+
+        <p>
+            Operations selected by the vendor during registration.
+        </p>
+
+        <div class="tags">
+
+            {% for operation in vendor.operations.all %}
+
+                <span>{{ operation.name }}</span>
+
+            {% empty %}
+
+                <p>No operations selected.</p>
+
+            {% endfor %}
+
+        </div>
+
+    </article>
+
+
+
+    <!-- VENDOR VERIFICATION FORM -->
+
+    <article class="content">
+
+        <h2>Vendor verification decision</h2>
+
+        <p>
+            Review the submitted information before making a decision.
+            Rejection, correction and suspension require remarks.
+        </p>
+
+
+        {% if vendor.status == 'PENDING' or vendor.status == 'NEEDS_CORRECTION' or vendor.status == 'ACTIVE' or vendor.status == 'SUSPENDED' %}
+
+            <form
+                method="post"
+                action="{% url 'admin_review_vendor' vendor.id %}"
+                class="review-form"
+            >
+
+                {% csrf_token %}
+
+
+                <!-- DECISION -->
+
+                <div class="field">
+
+                    <label for="decision">
+                        Select decision
+                    </label>
+
+                    <select name="decision" id="decision" required>
+
+                        {% if vendor.status == 'PENDING' or vendor.status == 'NEEDS_CORRECTION' %}
+
+                            <option value="">Choose an action</option>
+
+                            <option value="APPROVED">
+                                Approve vendor
+                            </option>
+
+                            <option value="RETURNED">
+                                Return for correction
+                            </option>
+
+                            <option value="REJECTED">
+                                Reject application
+                            </option>
+
+                        {% elif vendor.status == 'ACTIVE' %}
+
+                            <option value="">Choose an action</option>
+
+                            <option value="SUSPENDED">
+                                Suspend vendor
+                            </option>
+
+                        {% elif vendor.status == 'SUSPENDED' %}
+
+                            <option value="">Choose an action</option>
+
+                            <option value="REACTIVATED">
+                                Reactivate vendor
+                            </option>
+
+                        {% endif %}
+
+                    </select>
+
+                </div>
+
+
+                <!-- REMARKS -->
+
+                <div class="field">
+
+                    <label for="remarks">
+                        Remarks / Reason
+                    </label>
+
+                    <textarea
+                        name="remarks"
+                        id="remarks"
+                        rows="4"
+                        placeholder="Enter review remarks or correction instructions..."
+                    ></textarea>
+
+                </div>
+
+
+                <!-- SUBMIT -->
+
+                <button
+                    type="submit"
+                    class="primary"
+                    onclick="return confirm('Are you sure you want to submit this vendor review decision?');"
+                >
+                    Submit decision →
+                </button>
+
+            </form>
+
+
+        {% else %}
+
+            <div class="notice">
+                This vendor is rejected. No further review action is
+                currently available through this screen.
+            </div>
+
+        {% endif %}
+
+
+        <!-- PREVIOUS REMARKS -->
+
+        {% if vendor.review_remarks %}
+
+            <div class="previous-remarks">
+
+                <strong>Latest review remarks</strong>
+
+                <p>
+                    {{ vendor.review_remarks|linebreaksbr }}
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </article>
+
+
+
+    <!-- REVIEW HISTORY -->
+
+    <article class="content">
+
+        <h2>Review history</h2>
+
+        <p>
+            Previous vendor verification decisions.
+        </p>
+
+        <div class="tablewrap">
+
+            <table>
+
+                <thead>
+
+                    <tr>
+                        <th>Date</th>
+                        <th>Reviewed by</th>
+                        <th>Decision</th>
+                        <th>Previous status</th>
+                        <th>New status</th>
+                        <th>Remarks</th>
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for review in vendor.reviews.all %}
+
+                        <tr>
+
+                            <td>
+                                {{ review.created_at|date:"d M Y, h:i A" }}
+                            </td>
+
+                            <td>
+                                {{ review.reviewed_by.full_name }}
+                            </td>
+
+                            <td>
+                                {{ review.get_decision_display }}
+                            </td>
+
+                            <td>
+                                {{ review.get_previous_status_display }}
+                            </td>
+
+                            <td>
+                                {{ review.get_new_status_display }}
+                            </td>
+
+                            <td>
+                                {{ review.remarks|default:"—" }}
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="6" class="empty-row">
+                                No review history available.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </article>
+
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+    /*
+     * Reset the Admin workspace scroll position when
+     * opening a vendor detail page.
+     */
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const adminMain = document.querySelector(".admin-main");
+
+        const adminLayout = document.querySelector(".admin-layout");
+
+        if (adminMain) {
+            adminMain.scrollTop = 0;
+        }
+
+        if (adminLayout) {
+            adminLayout.scrollTop = 0;
+        }
+
+        window.scrollTo(0, 0);
+
+    });
+</script>
+{% endblock %}

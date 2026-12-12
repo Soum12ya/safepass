@@ -1,0 +1,72 @@
+
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Verify OTP | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<section class="simple">
+
+    <div class="simple-card">
+
+        <div class="auth-brand-logo">
+            <img
+                src="{% static 'images/indianoil_logo.jpg' %}"
+                alt="IndianOil"
+            >
+        </div>
+
+        <span class="orange">EMAIL VERIFICATION</span>
+
+        <h1>Verify your email</h1>
+
+        <p>
+            Enter the six-digit OTP sent to your registered email address.
+            The verification code is valid for 10 minutes.
+        </p>
+
+
+        {% if form.non_field_errors %}
+            <div class="errors">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+
+        <form method="post" class="auth-form">
+
+            {% csrf_token %}
+
+            <div class="field">
+
+                <label for="{{ form.otp.id_for_label }}">
+                    Six-digit verification code
+                </label>
+
+                {{ form.otp }}
+
+                {% for error in form.otp.errors %}
+                    <small class="field-error">{{ error }}</small>
+                {% endfor %}
+
+            </div>
+
+            <button class="primary" type="submit">
+                Verify OTP
+                <span>→</span>
+            </button>
+
+        </form>
+
+
+        <div class="bottom">
+            <a href="{% url 'forgot_password' %}">
+                Request a new OTP
+            </a>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

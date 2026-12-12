@@ -1,0 +1,319 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    @media screen and (max-width: 900px) {
+
+        /* Hide the blue promotional section */
+        .login-page > .hero {
+            display: none !important;
+        }
+
+        /* Hide the secure portal indicator */
+        body:has(.login-page) .topbar .header-right {
+            display: none !important;
+        }
+
+        /* Make login form occupy the full card */
+        .login-page {
+            display: block !important;
+            grid-template-columns: 1fr !important;
+            width: calc(100% - 24px) !important;
+            min-height: auto !important;
+            height: auto !important;
+            max-height: none !important;
+            margin: 12px auto !important;
+            transform: none !important;
+        }
+
+        .login-page > .panel {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 25px 20px !important;
+        }
+
+        .login-page .panel-inner {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 auto !important;
+        }
+
+        body:has(.login-page) .main-content {
+            justify-content: flex-start !important;
+            padding: 12px 8px !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block title %}Login | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<section class="auth login-page">
+
+    <!-- LEFT PANEL -->
+    <div class="hero">
+        <div class="hero-content">
+
+            <span class="eyebrow">DIGITAL ACCESS MANAGEMENT</span>
+
+            <h1>
+                One secure portal.
+                <br>
+                <em>Safer operations.</em>
+            </h1>
+
+            <p class="hero-description">
+                Online gate pass access for vendors, contractors and
+                authorised plant personnel.
+            </p>
+
+            <ul class="feature-list">
+                <li><span class="feature-check">✓</span> Secure vendor onboarding</li>
+                <li><span class="feature-check">✓</span> Digital document workflow</li>
+                <li><span class="feature-check">✓</span> Role-based plant access</li>
+            </ul>
+
+            <div class="hero-bottom">
+                <span class="hero-line"></span>
+                <small>INDANE LPG BOTTLING PLANT · KARNAL</small>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- RIGHT PANEL -->
+    <div class="panel">
+        <div class="panel-inner">
+
+            <div class="auth-brand-logo">
+                <img
+                    src="{% static 'images/indianoil_logo.jpg' %}"
+                    alt="IndianOil"
+                >
+            </div>
+
+            <span class="orange">WELCOME BACK</span>
+
+            <h2>Sign in to your account</h2>
+
+            <p class="panel-description">
+                Select your account type and enter your login credentials.
+            </p>
+
+
+            <!-- LOGIN ERRORS -->
+            {% if form.non_field_errors %}
+                <div class="errors">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+
+            <form method="POST" class="auth-form">
+                {% csrf_token %}
+
+                <!-- ACCOUNT TYPE -->
+                <div class="field login-type-field">
+
+                    <label class="login-section-label">Login as</label>
+
+                    <div class="login-type-options">
+
+                        <label class="login-choice" for="id_login_type_0">
+
+                            <input
+                                type="radio"
+                                name="login_type"
+                                value="EMPLOYEE"
+                                id="id_login_type_0"
+                                {% if form.login_type.value == "EMPLOYEE" or not form.login_type.value %}
+                                    checked
+                                {% endif %}
+                            >
+
+                            <span class="login-choice-text">
+                                <strong>Employee Login</strong>
+                                <small>IOCL Employee / Administrator</small>
+                            </span>
+
+                        </label>
+
+
+                        <label class="login-choice" for="id_login_type_1">
+
+                            <input
+                                type="radio"
+                                name="login_type"
+                                value="VENDOR"
+                                id="id_login_type_1"
+                                {% if form.login_type.value == "VENDOR" %}
+                                    checked
+                                {% endif %}
+                            >
+
+                            <span class="login-choice-text">
+                                <strong>Vendor Login</strong>
+                                <small>Contractor / Vendor account</small>
+                            </span>
+
+                        </label>
+
+                    </div>
+
+                    {% for error in form.login_type.errors %}
+                        <small class="field-error">{{ error }}</small>
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- LOGIN ID -->
+                <div class="field">
+
+                    <label for="{{ form.username.id_for_label }}"
+                           id="identifier-label">
+                        Employee ID or registered email
+                    </label>
+
+                    <input
+                        type="text"
+                        name="username"
+                        id="{{ form.username.id_for_label }}"
+                        value="{{ form.username.value|default:'' }}"
+                        placeholder="Enter your Employee ID or email"
+                        autocomplete="username"
+                        required
+                    >
+
+                    {% for error in form.username.errors %}
+                        <small class="field-error">{{ error }}</small>
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- PASSWORD -->
+                <div class="field">
+
+                    <div class="labelrow">
+                        <label for="{{ form.password.id_for_label }}">
+                            Password
+                        </label>
+
+                        <a href="{% url 'forgot_password' %}">
+                            Forgot password?
+                        </a>
+                    </div>
+
+                    <input
+                        type="password"
+                        name="password"
+                        id="{{ form.password.id_for_label }}"
+                        placeholder="Enter your password"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    {% for error in form.password.errors %}
+                        <small class="field-error">{{ error }}</small>
+                    {% endfor %}
+
+                </div>
+
+
+                <button class="primary" type="submit">
+                    Sign in <span>→</span>
+                </button>
+
+            </form>
+
+
+            <div class="bottom">
+                New vendor or contractor?
+                <a href="{% url 'register_vendor' %}">
+                    Register your company
+                </a>
+            </div>
+
+
+            <div class="hint" id="login-hint">
+                Administrator accounts are accessed through Employee Login.
+                Employee accounts are created by the system administrator.
+            </div>
+
+        </div>
+    </div>
+
+</section>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const loginOptions = document.querySelectorAll(
+        'input[name="login_type"]'
+    );
+
+    const identifierInput = document.getElementById(
+        "{{ form.username.id_for_label }}"
+    );
+
+    const identifierLabel = document.getElementById(
+        "identifier-label"
+    );
+
+    const loginHint = document.getElementById("login-hint");
+
+
+    function updateLoginFields() {
+
+        const selected = document.querySelector(
+            'input[name="login_type"]:checked'
+        );
+
+        if (!selected) return;
+
+        if (selected.value === "EMPLOYEE") {
+
+            identifierLabel.textContent =
+                "Employee ID or registered email";
+
+            identifierInput.placeholder =
+                "Enter your Employee ID or email";
+
+            loginHint.textContent =
+                "Administrator accounts are accessed through Employee Login. Employee accounts are created by the system administrator.";
+
+        } else {
+
+            identifierLabel.textContent =
+                "Email, Vendor Code or Mobile Number";
+
+            identifierInput.placeholder =
+                "Enter your email, vendor code or mobile number";
+
+            loginHint.textContent =
+                "Only approved and active vendors can access gate pass services.";
+
+        }
+    }
+
+
+    loginOptions.forEach(function (option) {
+        option.addEventListener("change", updateLoginFields);
+    });
+
+    updateLoginFields();
+
+});
+</script>
+
+{% endblock %}

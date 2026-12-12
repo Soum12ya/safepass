@@ -1,0 +1,529 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Admin Dashboard | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<section class="dash admin-dashboard">
+
+    <!-- DASHBOARD HEADER -->
+    <div class="dashhead admin-dashhead">
+        <div>
+            <span class="orange">ADMINISTRATION</span>
+
+            <h1>Admin Dashboard</h1>
+
+            <p>
+                Overview – IOCL Indane LPG Bottling Plant, Karnal.
+            </p>
+        </div>
+    </div>
+
+    <!-- VENDOR STATISTICS -->
+    <div class="admin-vendor-stats">
+
+        <article class="admin-stat-card admin-stat-blue">
+            <span class="admin-stat-icon">01</span>
+            <small>Total Vendors</small>
+            <b>{{ total_vendors }}</b>
+        </article>
+
+        <article class="admin-stat-card admin-stat-orange">
+            <span class="admin-stat-icon">02</span>
+            <small>Pending Verification</small>
+            <b>{{ pending_vendors }}</b>
+        </article>
+
+        <article class="admin-stat-card admin-stat-green">
+            <span class="admin-stat-icon">03</span>
+            <small>Active Vendors</small>
+            <b>{{ active_vendors }}</b>
+        </article>
+
+        <article class="admin-stat-card admin-stat-red">
+            <span class="admin-stat-icon">04</span>
+            <small>Rejected</small>
+            <b>{{ rejected_vendors }}</b>
+        </article>
+
+        <article class="admin-stat-card admin-stat-purple">
+            <span class="admin-stat-icon">05</span>
+            <small>Needs Correction</small>
+            <b>{{ correction_vendors }}</b>
+        </article>
+
+    </div>
+
+    <!-- REGISTERED VENDORS -->
+    <article class="content admin-section-card">
+
+        <div class="admin-section-heading">
+
+            <div>
+                <h2>Registered Vendors</h2>
+
+                <p>
+                    Review and manage registered vendors and contractors.
+                </p>
+            </div>
+
+            <a href="{% url 'admin_vendor_list' %}"
+               class="admin-section-button">
+                View All Vendors →
+            </a>
+
+        </div>
+
+        <!-- VENDOR TABLE -->
+        <div class="admin-table-wrap">
+
+            <table class="admin-data-table">
+
+                <thead>
+                    <tr>
+                        <th>Vendor Code</th>
+                        <th>Company</th>
+                        <th>Contact Person</th>
+                        <th>Email</th>
+                        <th>Registered</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for v in recent_vendors %}
+
+                        <tr>
+
+                            <td class="admin-code">
+                                {{ v.vendor_code|default:"—" }}
+                            </td>
+
+                            <td>
+                                {{ v.company_name }}
+                            </td>
+
+                            <td>
+                                {{ v.contact_person|default:"—" }}
+                            </td>
+
+                            <td>
+                                {{ v.user.email }}
+                            </td>
+
+                            <td>
+                                {{ v.created_at|date:"d M Y" }}
+                            </td>
+
+                            <td>
+                                <span class="admin-status status-{{ v.status|lower }}">
+                                    {{ v.get_status_display }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <a href="{% url 'admin_vendor_detail' v.pk %}"
+                                   class="admin-view-link">
+                                    View Details →
+                                </a>
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="7" class="admin-empty">
+                                No vendor registrations found.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <div class="admin-mobile-view-all">
+            <a href="{% url 'admin_vendor_list' %}">
+                Open Vendor Management →
+            </a>
+        </div>
+
+    </article>
+
+</section>
+
+<style>
+
+/* =========================================
+   ADMIN DASHBOARD
+========================================= */
+
+.admin-dashboard {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.admin-dashhead {
+    margin-bottom: 17px;
+}
+
+.admin-dashhead h1 {
+    margin-bottom: 5px;
+}
+
+.admin-dashhead p {
+    margin: 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+/* =========================================
+   VENDOR STATISTICS
+========================================= */
+
+.admin-vendor-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 19px;
+}
+
+.admin-stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    min-height: 115px;
+    padding: 13px 15px;
+    border: 1px solid #e3eaf2;
+    border-top: 3px solid #1268ae;
+    border-radius: 11px;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(25, 55, 90, .04);
+    transition: .2s ease;
+}
+
+.admin-stat-card:hover {
+    transform: translateY(-2px);
+}
+
+.admin-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 31px;
+    height: 31px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.admin-stat-card small {
+    color: #718096;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.admin-stat-card b {
+    margin-top: 5px;
+    color: #10477e;
+    font-size: 26px;
+    line-height: 1.1;
+}
+
+/* Individual colors */
+
+.admin-stat-blue {
+    border-top-color: #1268ae;
+    background: #f4f8ff;
+}
+
+.admin-stat-blue .admin-stat-icon {
+    background: #e5f0ff;
+    color: #1268ae;
+}
+
+.admin-stat-orange {
+    border-top-color: #ed7d22;
+    background: #fff8f1;
+}
+
+.admin-stat-orange .admin-stat-icon {
+    background: #fff0e3;
+    color: #ed7d22;
+}
+
+.admin-stat-green {
+    border-top-color: #15966a;
+    background: #f0faf5;
+}
+
+.admin-stat-green .admin-stat-icon {
+    background: #e5f6ed;
+    color: #15966a;
+}
+
+.admin-stat-green b {
+    color: #15966a;
+}
+
+.admin-stat-red {
+    border-top-color: #dc5555;
+    background: #fff5f4;
+}
+
+.admin-stat-red .admin-stat-icon {
+    background: #ffebea;
+    color: #dc5555;
+}
+
+.admin-stat-purple {
+    border-top-color: #8961bd;
+    background: #f8f4ff;
+}
+
+.admin-stat-purple .admin-stat-icon {
+    background: #efe7ff;
+    color: #8961bd;
+}
+
+/* =========================================
+   REGISTERED VENDORS SECTION
+========================================= */
+
+.admin-section-card {
+    width: 100%;
+    min-width: 0;
+    padding: 18px;
+    margin-bottom: 18px;
+    border: 1px solid #e3eaf2;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(25, 55, 90, .04);
+}
+
+.admin-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+}
+
+.admin-section-heading h2 {
+    margin: 0 0 5px;
+    color: #10477e;
+    font-size: 17px;
+}
+
+.admin-section-heading p {
+    margin: 0;
+    color: #718096;
+    font-size: 12px;
+}
+
+.admin-section-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 14px;
+    border-radius: 7px;
+    background: #07539b;
+    color: #fff !important;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.admin-section-button:hover {
+    background: #ed7d22;
+}
+
+/* =========================================
+   VENDOR TABLE
+========================================= */
+
+.admin-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e4ebf3;
+    border-radius: 9px;
+}
+
+.admin-data-table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+}
+
+.admin-data-table thead {
+    background: #f1f6fc;
+}
+
+.admin-data-table th {
+    padding: 12px 13px;
+    color: #10477e;
+    font-size: 10px;
+    font-weight: 800;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.admin-data-table td {
+    padding: 13px;
+    border-top: 1px solid #e8edf3;
+    color: #64748b;
+    font-size: 12px;
+    vertical-align: middle;
+}
+
+.admin-data-table tbody tr:hover {
+    background: #f8fbff;
+}
+
+.admin-code {
+    color: #07539b !important;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* =========================================
+   VIEW DETAILS
+========================================= */
+
+.admin-view-link {
+    color: #07539b;
+    font-size: 11px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.admin-view-link:hover {
+    color: #ed7d22;
+}
+
+/* =========================================
+   STATUS BADGES
+========================================= */
+
+.admin-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.status-active {
+    background: #e8f7ef;
+    color: #15966a;
+}
+
+.status-pending {
+    background: #fff5e8;
+    color: #d97706;
+}
+
+.status-rejected {
+    background: #fff0ef;
+    color: #dc5555;
+}
+
+.status-needs_correction {
+    background: #f2edff;
+    color: #8056b5;
+}
+
+.status-suspended {
+    background: #fff0ef;
+    color: #dc5555;
+}
+
+/* Empty state */
+
+.admin-empty {
+    padding: 25px !important;
+    text-align: center;
+    color: #8795a8 !important;
+}
+
+/* Mobile navigation link */
+
+.admin-mobile-view-all {
+    display: none;
+    margin-top: 12px;
+}
+
+.admin-mobile-view-all a {
+    color: #07539b;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1100px) {
+
+    .admin-vendor-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 650px) {
+
+    .admin-vendor-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .admin-stat-card {
+        min-height: 105px;
+        padding: 11px;
+    }
+
+    .admin-stat-card b {
+        font-size: 23px;
+    }
+
+    .admin-section-card {
+        padding: 13px;
+    }
+
+    .admin-mobile-view-all {
+        display: block;
+    }
+
+}
+
+@media (max-width: 350px) {
+
+    .admin-vendor-stats {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+</style>
+
+{% endblock %}

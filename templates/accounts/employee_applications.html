@@ -1,0 +1,220 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Assigned Applications | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+<section class="dash">
+
+    <!-- PAGE HEADER -->
+
+    <div class="dashhead">
+        <div>
+            <span class="orange">
+                <strong>EMPLOYEE PORTAL</strong>
+            </span>
+
+            <h1>Assigned Applications</h1>
+
+            <p>
+                Review and manage worker gate-pass applications
+                assigned to your employee account.
+            </p>
+        </div>
+    </div>
+
+
+    <!-- APPLICATION SUMMARY -->
+
+    <article class="content">
+
+        <div class="section-heading">
+            <div>
+                <h2>Application Records</h2>
+
+                <p>
+                    Showing applications assigned to
+                    {{ employee.employee_id }}.
+                </p>
+            </div>
+
+            <strong>{{ total_results }} Applications</strong>
+        </div>
+
+
+        <!-- SEARCH AND FILTER -->
+
+        <form method="GET" class="application-filter-form">
+
+            <div class="field">
+                <label for="application-search">
+                    Search Applications
+                </label>
+
+                <input
+                    type="text"
+                    id="application-search"
+                    name="q"
+                    value="{{ search }}"
+                    placeholder="Search ID, worker, vendor or purpose..."
+                >
+            </div>
+
+            <div class="field">
+                <label for="application-status">
+                    Filter by Status
+                </label>
+
+                <select
+                    id="application-status"
+                    name="status"
+                >
+                    <option value="">All Statuses</option>
+
+                    {% for value, label in status_choices %}
+                        <option
+                            value="{{ value }}"
+                            {% if selected_status == value %}selected{% endif %}
+                        >
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+
+                </select>
+            </div>
+
+            <div class="filter-actions">
+
+                <button type="submit" class="primary">
+                    Apply Filters
+                </button>
+
+                <a
+                    href="{% url 'employee_applications' %}"
+                    class="secondary-button"
+                >
+                    Reset
+                </a>
+
+            </div>
+
+        </form>
+
+    </article>
+
+
+    <!-- APPLICATION TABLE -->
+
+    <article class="content">
+
+        <div class="section-heading">
+            <div>
+                <h2>All Assigned Applications</h2>
+
+                <p>
+                    Select an application ID to view its complete details.
+                </p>
+            </div>
+        </div>
+
+
+        <div class="tablewrap">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Application ID</th>
+                        <th>Worker Name</th>
+                        <th>Vendor</th>
+                        <th>Pass Type</th>
+                        <th>Submitted</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for application in applications %}
+
+                    <tr>
+
+                        <td class="table-code">
+
+                            <a
+                                href="{% url 'employee_application_detail' application_id=application.id %}"
+                                class="application-id-link"
+                            >
+                                #{{ application.id }}
+                            </a>
+
+                        </td>
+
+                        <td>
+                            <strong>
+                                {{ application.worker.full_name }}
+                            </strong>
+                        </td>
+
+                        <td>
+                            {{ application.worker.vendor.company_name }}
+                        </td>
+
+                        <td>
+                            {{ application.get_pass_type_display }}
+                        </td>
+
+                        <td>
+                            {% if application.submitted_at %}
+                                {{ application.submitted_at|date:"d M Y, h:i A" }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="status-pill status-{{ application.status|lower }}">
+                                {{ application.get_status_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <a
+                                href="{% url 'employee_application_detail' application_id=application.id %}"
+                                class="secondary-button"
+                            >
+                                View Details
+                            </a>
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="7" class="empty-row">
+
+                            {% if search or selected_status %}
+                                No applications match your search or selected filter.
+                            {% else %}
+                                No applications have been assigned to you yet.
+                            {% endif %}
+
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </article>
+
+</section>
+
+{% endblock %}

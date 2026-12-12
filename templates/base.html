@@ -1,0 +1,749 @@
+
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}IOCL Karnal Gate Pass Portal{% endblock %}</title>
+
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+
+    {% if user.is_authenticated %}
+        {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'EMPLOYEE' or user.role == 'VENDOR' %}
+            <link rel="stylesheet" href="{% static 'css/admin.css' %}">
+        {% endif %}
+    {% endif %}
+
+
+<style id="iocl-mobile-layout-fix">
+/* Keep the mobile-only header completely hidden on desktop. */
+.mobile-app-header {
+    display: none !important;
+}
+.mobile-brand-logo {
+    display: block !important;
+    width: 42px !important;
+    height: 42px !important;
+    max-width: 42px !important;
+    max-height: 42px !important;
+    object-fit: contain !important;
+    flex: 0 0 42px !important;
+}
+@media screen and (max-width: 768px) {
+    html, body, body.admin-shell-body, body.admin-shell-body .shell {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow-x: hidden !important;
+    }
+    body.admin-shell-body .admin-layout {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        min-height: 100vh !important;
+        min-height: 100dvh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        gap: 0 !important;
+    }
+    body.admin-shell-body .mobile-app-header {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 9999 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        width: 100% !important;
+        min-height: 64px !important;
+        height: auto !important;
+        padding: 8px 13px !important;
+        margin: 0 !important;
+        background: #fff !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+        box-shadow: 0 3px 12px rgba(15,42,74,.08) !important;
+    }
+    body.admin-shell-body .mobile-brand {
+        display: flex !important;
+        align-items: center !important;
+        gap: 9px !important;
+        min-width: 0 !important;
+        max-width: calc(100% - 54px) !important;
+    }
+    body.admin-shell-body .mobile-brand-logo {
+        width: 42px !important;
+        height: 42px !important;
+        max-width: 42px !important;
+        max-height: 42px !important;
+        object-fit: contain !important;
+        flex: 0 0 42px !important;
+    }
+    body.admin-shell-body .mobile-brand-text {
+        display: flex !important;
+        flex-direction: column !important;
+        min-width: 0 !important;
+        gap: 2px !important;
+    }
+    body.admin-shell-body .mobile-brand-text strong {
+        color: #07539b !important;
+        font-size: 17px !important;
+        line-height: 1.15 !important;
+        font-weight: 800 !important;
+    }
+    body.admin-shell-body .mobile-brand-text small {
+        display: block !important;
+        max-width: 230px !important;
+        color: #64748b !important;
+        font-size: 10px !important;
+        line-height: 1.25 !important;
+        white-space: normal !important;
+    }
+    body.admin-shell-body .mobile-profile {
+        position: relative !important;
+        display: block !important;
+        flex: 0 0 42px !important;
+        width: 42px !important;
+    }
+    body.admin-shell-body .mobile-profile-trigger {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 42px !important;
+        height: 42px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 50% !important;
+        color: #fff !important;
+        background: #07539b !important;
+        font-size: 17px !important;
+        font-weight: 800 !important;
+    }
+    body.admin-shell-body .mobile-profile-menu {
+        position: absolute !important;
+        top: calc(100% + 9px) !important;
+        right: 0 !important;
+        z-index: 10000 !important;
+        width: min(285px, calc(100vw - 24px)) !important;
+        padding: 13px !important;
+        background: #fff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 13px !important;
+        box-shadow: 0 14px 35px rgba(15,42,74,.2) !important;
+    }
+    body.admin-shell-body .mobile-profile-menu[hidden] {
+        display: none !important;
+    }
+    body.admin-shell-body .admin-sidebar {
+        display: none !important;
+        width: 0 !important;
+        min-width: 0 !important;
+    }
+    body.admin-shell-body .main-content.admin-main,
+    body.admin-shell-body .admin-main,
+    body.admin-shell-body .main-content {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 18px 13px 24px !important;
+        overflow: visible !important;
+    }
+    body.admin-shell-body .footer {
+        width: 100% !important;
+        padding: 13px !important;
+        text-align: center !important;
+    }
+    body.admin-shell-body .footer-left,
+    body.admin-shell-body .footer-right {
+        justify-content: center !important;
+        width: 100% !important;
+    }
+
+    /* Fluid dashboard content */
+    body.admin-shell-body .dashboard-container,
+    body.admin-shell-body .dash,
+    body.admin-shell-body .dashboard-header,
+    body.admin-shell-body .dashhead,
+    body.admin-shell-body .content,
+    body.admin-shell-body .content-card,
+    body.admin-shell-body .profile-card,
+    body.admin-shell-body .table-container,
+    body.admin-shell-body .tablewrap {
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+    body.admin-shell-body .stats,
+    body.admin-shell-body .cards,
+    body.admin-shell-body .dashboard-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+    body.admin-shell-body .stat-card,
+    body.admin-shell-body .content-card,
+    body.admin-shell-body .profile-card,
+    body.admin-shell-body .content {
+        min-width: 0 !important;
+        padding: 14px !important;
+    }
+    body.admin-shell-body img,
+    body.admin-shell-body video {
+        max-width: 100% !important;
+    }
+    body.admin-shell-body .worker-profile-photo img {
+        width: min(130px, 42vw) !important;
+        height: auto !important;
+        aspect-ratio: 4 / 5 !important;
+        object-fit: cover !important;
+    }
+    body.admin-shell-body .table-container,
+    body.admin-shell-body .tablewrap {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+    body.admin-shell-body table {
+        min-width: 650px !important;
+    }
+}
+@media screen and (max-width: 390px) {
+    body.admin-shell-body .main-content.admin-main,
+    body.admin-shell-body .admin-main {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+    body.admin-shell-body .stats,
+    body.admin-shell-body .cards,
+    body.admin-shell-body .dashboard-grid {
+        gap: 8px !important;
+    }
+    body.admin-shell-body .stat-card,
+    body.admin-shell-body .content-card {
+        padding: 11px !important;
+    }
+    body.admin-shell-body .mobile-brand-text small {
+        max-width: 190px !important;
+        font-size: 9px !important;
+    }
+}
+
+/* Final mobile profile-menu polish */
+@media screen and (max-width: 768px) {
+    body.admin-shell-body .mobile-profile-menu {
+        width: 154px !important;
+        min-width: 154px !important;
+        padding: 8px !important;
+        background: #ffffff !important;
+        border: 1px solid #e5eaf1 !important;
+        border-radius: 13px !important;
+        box-shadow: 0 10px 28px rgba(15, 42, 74, 0.16) !important;
+    }
+
+    body.admin-shell-body .mobile-profile-menu form {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body.admin-shell-body .mobile-profile-menu .mobile-profile-logout {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 9px !important;
+        width: 100% !important;
+        min-height: 42px !important;
+        margin: 0 !important;
+        padding: 10px 12px !important;
+        color: #c83232 !important;
+        background: #fff5f5 !important;
+        border: 1px solid #f4d1d1 !important;
+        border-radius: 9px !important;
+        box-shadow: none !important;
+        font-family: inherit !important;
+        font-size: 14px !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+        appearance: none !important;
+        -webkit-appearance: none !important;
+    }
+
+    body.admin-shell-body .mobile-profile-menu .mobile-profile-logout:hover,
+    body.admin-shell-body .mobile-profile-menu .mobile-profile-logout:focus-visible {
+        color: #b42323 !important;
+        background: #ffeded !important;
+        border-color: #eebbbb !important;
+        outline: none !important;
+    }
+
+    body.admin-shell-body .mobile-profile-menu .mobile-logout-icon {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 17px !important;
+        line-height: 1 !important;
+    }
+}
+
+</style>
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body
+    {% if user.is_authenticated %}
+        {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'EMPLOYEE' or user.role == 'VENDOR' %}
+            class="admin-shell-body"
+        {% endif %}
+    {% endif %}
+>
+
+<div class="page-background">
+    <div class="orb-one"></div>
+    <div class="orb-two"></div>
+    <div class="background-grid"></div>
+</div>
+
+<div class="shell">
+
+    <!-- PUBLIC / LOGIN HEADER -->
+
+    {% if not user.is_authenticated %}
+
+        <header class="topbar">
+
+            <div class="brand">
+                <div class="logo">
+                    <img
+                        src="{% static 'images/indianoil_logo.jpg' %}"
+                        alt="IndianOil Logo"
+                        class="iocl-logo"
+                    >
+                </div>
+
+                <div class="brand-info">
+                    <b>IndianOil</b>
+                    <small>Indane LPG Bottling Plant, Karnal</small>
+                </div>
+            </div>
+
+            <div class="header-right">
+                <div class="secure-indicator">
+                    <span>●</span>
+                    <span>Secure Gate Pass Portal</span>
+                </div>
+            </div>
+
+        </header>
+
+    {% endif %}
+
+
+    <!-- AUTHENTICATED MAIN LAYOUT -->
+
+    {% if user.is_authenticated %}
+        {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'EMPLOYEE' or user.role == 'VENDOR' %}
+
+            <div class="admin-layout">
+
+                <!-- MOBILE HEADER: shown only on small screens -->
+                <header class="mobile-app-header">
+                    {% if user.role == 'VENDOR' %}
+                        <a href="{% url 'vendor_dashboard' %}" class="mobile-brand">
+                    {% elif user.role == 'EMPLOYEE' and not user.is_superuser %}
+                        <a href="{% url 'employee_dashboard' %}" class="mobile-brand">
+                    {% else %}
+                        <a href="{% url 'admin_dashboard' %}" class="mobile-brand">
+                    {% endif %}
+                        <img
+                            src="{% static 'images/indianoil_logo.jpg' %}"
+                            alt="IndianOil"
+                            class="mobile-brand-logo"
+                        >
+                        <span class="mobile-brand-text">
+                            <strong>IndianOil</strong>
+                            <small>Indane LPG Bottling Plant, Karnal</small>
+                        </span>
+                    </a>
+
+                    <div class="mobile-profile">
+                        <button
+                            type="button"
+                            class="mobile-profile-trigger"
+                            id="mobileProfileTrigger"
+                            aria-label="Open profile menu"
+                            aria-expanded="false"
+                            aria-controls="mobileProfileMenu"
+                        >
+                            {{ user.full_name|default:user.email|first|upper }}
+                        </button>
+
+                        <div class="mobile-profile-menu" id="mobileProfileMenu" hidden>
+                            <form method="POST" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="mobile-profile-logout">
+                                    <span class="mobile-logout-icon" aria-hidden="true">↪</span>
+                                    <span>Sign Out</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- LEFT SIDEBAR -->
+
+                <aside class="admin-sidebar">
+
+                    <!-- INDIANOIL BRAND -->
+
+                    {% if user.role == 'VENDOR' %}
+
+                        <a href="{% url 'vendor_dashboard' %}"
+                           class="admin-sidebar-brand">
+
+                    {% elif user.role == 'EMPLOYEE' and not user.is_superuser %}
+
+                        <a href="{% url 'employee_dashboard' %}"
+                           class="admin-sidebar-brand">
+
+                    {% else %}
+
+                        <a href="{% url 'admin_dashboard' %}"
+                           class="admin-sidebar-brand">
+
+                    {% endif %}
+
+                            <img
+                                src="{% static 'images/indianoil_logo.jpg' %}"
+                                alt="IndianOil Logo"
+                                class="admin-sidebar-logo"
+                            >
+
+                            <div class="admin-sidebar-brand-info">
+                                <strong>IndianOil</strong>
+                                <small>Indane LPG Bottling Plant, Karnal</small>
+                            </div>
+
+                        </a>
+
+
+                    <!-- ADMIN SIDEBAR -->
+
+                    {% if user.is_superuser or user.role == 'ADMIN' %}
+
+                        <div class="sidebar-heading">
+                            <span class="sidebar-eyebrow">
+                                PLANT MANAGEMENT
+                            </span>
+
+                            <h3>Administration</h3>
+                        </div>
+
+                        <nav class="sidebar-nav">
+
+                            <a href="{% url 'admin_dashboard' %}"
+                               class="sidebar-link">
+                                <span class="sidebar-icon">⌂</span>
+                                <span>Dashboard</span>
+                            </a>
+
+                            <div class="sidebar-section-label">
+                                MANAGEMENT
+                            </div>
+
+                            <a href="{% url 'admin_vendor_list' %}"
+                               class="sidebar-link">
+                                <span class="sidebar-icon">▣</span>
+                                <span>Vendors</span>
+                            </a>
+
+                            <a href="{% url 'admin_employee_list' %}"
+                               class="sidebar-link">
+                                <span class="sidebar-icon">♙</span>
+                                <span>Employees</span>
+                            </a>
+
+                            <div class="sidebar-section-label">
+                                REPORTS
+                            </div>
+
+                            <!-- MIS / REPORTS NAVIGATION CAN BE ADDED HERE -->
+
+                        </nav>
+
+
+                    <!-- EMPLOYEE SIDEBAR -->
+
+                    {% elif user.role == 'EMPLOYEE' %}
+
+                        <div class="sidebar-heading">
+                            <span class="sidebar-eyebrow">
+                                PLANT MANAGEMENT
+                            </span>
+
+                            <h3>Officer Panel</h3>
+                        </div>
+
+                        <nav class="sidebar-nav">
+
+                            <a href="{% url 'employee_dashboard' %}"
+                               class="sidebar-link">
+                                <span class="sidebar-icon">⌂</span>
+                                <span>Dashboard</span>
+                            </a>
+
+                            <div class="sidebar-section-label">
+                                APPLICATIONS
+                            </div>
+
+                            <a href="{% url 'employee_applications' %}"
+                               class="sidebar-link">
+                                <span class="sidebar-icon">▣</span>
+                                <span>Assigned Applications</span>
+                            </a>
+
+                        </nav>
+
+
+                    <!-- VENDOR SIDEBAR -->
+
+                    {% elif user.role == 'VENDOR' %}
+
+                        <div class="sidebar-heading">
+                            <span class="sidebar-eyebrow">
+                                VENDOR WORKSPACE
+                            </span>
+
+                            <h3>Vendor Panel</h3>
+                        </div>
+
+                        <nav class="sidebar-nav">
+
+                            <!-- DASHBOARD -->
+
+                            <a href="{% url 'vendor_dashboard' %}"
+                               class="sidebar-link">
+
+                                <span class="sidebar-icon">⌂</span>
+                                <span>Dashboard</span>
+
+                            </a>
+
+
+                            <!-- WORKER MANAGEMENT -->
+
+                            <div class="sidebar-section-label">
+                                WORKER MANAGEMENT
+                            </div>
+
+                            <!-- COMBINED WORKER REGISTRATION AND PASS APPLICATION -->
+
+                            <a href="{% url 'vendor_worker_apply_pass' %}"
+                               class="sidebar-link">
+
+                                <span class="sidebar-icon">＋</span>
+                                <span>Add Worker / Apply for Pass</span>
+
+                            </a>
+
+
+                            <!-- ALL WORKERS -->
+
+                            <a href="{% url 'vendor_worker_list' %}"
+                               class="sidebar-link">
+
+                                <span class="sidebar-icon">♙</span>
+                                <span>All Workers</span>
+
+                            </a>
+
+
+                            <!-- GATE PASS HISTORY -->
+
+                            <div class="sidebar-section-label">
+                                GATE PASS
+                            </div>
+
+                            <a href="{% url 'vendor_application_list' %}"
+                               class="sidebar-link">
+
+                                <span class="sidebar-icon">▣</span>
+                                <span>Gate Pass History</span>
+
+                            </a>
+
+                        </nav>
+
+                    {% endif %}
+
+
+                    <!-- SIDEBAR USER INFORMATION -->
+
+                    <div class="sidebar-bottom">
+
+                        <div class="sidebar-user">
+
+                            <div class="sidebar-user-avatar">
+                                {{ user.full_name|first|upper }}
+                            </div>
+
+                            <div>
+                                <strong>
+                                    {{ user.full_name }}
+                                </strong>
+
+                                <small>
+                                    {% if user.is_superuser %}
+                                        Super Administrator
+                                    {% elif user.role == 'ADMIN' %}
+                                        Plant Administrator
+                                    {% elif user.role == 'EMPLOYEE' %}
+                                        IOCL Officer
+                                    {% elif user.role == 'VENDOR' %}
+                                        Registered Vendor
+                                    {% endif %}
+                                </small>
+                            </div>
+
+                        </div>
+
+
+                        <!-- SIGN OUT -->
+
+                        <form method="POST" action="{% url 'logout' %}">
+                            {% csrf_token %}
+
+                            <button type="submit" class="sidebar-logout">
+                                ⇥ &nbsp; Sign Out
+                            </button>
+                        </form>
+
+                    </div>
+
+                </aside>
+
+
+                <!-- ADMIN / EMPLOYEE / VENDOR MAIN CONTENT -->
+
+                <main class="main-content admin-main">
+
+        {% else %}
+
+            <!-- OTHER AUTHENTICATED USER CONTENT -->
+
+            <main class="main-content">
+
+        {% endif %}
+
+    {% else %}
+
+        <!-- PUBLIC / LOGIN / REGISTRATION CONTENT -->
+
+        <main class="main-content">
+
+    {% endif %}
+
+
+    <!-- DJANGO MESSAGES -->
+
+    {% if messages %}
+
+        <div class="messages-container">
+
+            {% for message in messages %}
+
+                <div class="alert {{ message.tags }}">
+                    {{ message }}
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% endif %}
+
+
+    <!-- PAGE CONTENT -->
+
+    {% block content %}{% endblock %}
+
+
+    <!-- CLOSE MAIN CONTENT -->
+
+    </main>
+
+
+    <!-- CLOSE AUTHENTICATED LAYOUT -->
+
+    {% if user.is_authenticated %}
+        {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'EMPLOYEE' or user.role == 'VENDOR' %}
+            </div>
+        {% endif %}
+    {% endif %}
+
+
+    <!-- SHARED FOOTER -->
+
+    <footer class="footer">
+
+        <div class="footer-left">
+            <span>© {% now "Y" %} IndianOil Corporation Limited</span>
+        </div>
+
+        <div class="footer-right">
+            <span>Indane LPG Bottling Plant, Karnal</span>
+            <span class="footer-separator">|</span>
+            <span>Authorized Access Only</span>
+        </div>
+
+    </footer>
+
+</div>
+
+
+<script>
+(function () {
+    const trigger = document.getElementById("mobileProfileTrigger");
+    const menu = document.getElementById("mobileProfileMenu");
+
+    if (!trigger || !menu) return;
+
+    function closeMenu() {
+        menu.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+    }
+
+    trigger.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const isOpen = !menu.hidden;
+        menu.hidden = isOpen;
+        trigger.setAttribute("aria-expanded", String(!isOpen));
+    });
+
+    menu.addEventListener("click", function (event) {
+        event.stopPropagation();
+    });
+
+    document.addEventListener("click", closeMenu);
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeMenu();
+            trigger.focus();
+        }
+    });
+})();
+</script>
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

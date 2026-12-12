@@ -1,0 +1,344 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Vendor Registration | IOCL Karnal{% endblock %}
+
+{% block content %}
+
+
+<style>
+/* Vendor registration document-camera controls */
+.vendor-document-camera .camera-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    flex-wrap: nowrap;
+    margin-top: 10px;
+}
+
+.vendor-document-camera .camera-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto !important;
+    min-width: 0;
+    min-height: 42px;
+    flex: 0 0 auto;
+    margin: 0 !important;
+    padding: 9px 16px;
+    border-radius: 9px;
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.vendor-document-camera .camera-actions #startVendorDocumentCamera {
+    min-width: 132px;
+}
+
+.vendor-document-camera .camera-actions #captureVendorDocument,
+.vendor-document-camera .camera-actions #stopVendorDocumentCamera {
+    min-width: 145px;
+}
+
+.vendor-document-camera .camera-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.vendor-document-camera video {
+    display: block;
+    width: 100%;
+    max-width: 640px;
+    max-height: 480px;
+    object-fit: contain;
+    background: #111;
+    border-radius: 10px;
+    margin-top: 12px;
+}
+
+@media (max-width: 520px) {
+    .vendor-document-camera .camera-actions {
+        gap: 6px;
+    }
+
+    .vendor-document-camera .camera-actions button {
+        padding: 9px 10px;
+        font-size: 12px;
+    }
+
+    .vendor-document-camera .camera-actions #startVendorDocumentCamera,
+    .vendor-document-camera .camera-actions #captureVendorDocument,
+    .vendor-document-camera .camera-actions #stopVendorDocumentCamera {
+        min-width: 0;
+    }
+}
+</style>
+
+
+<section class="wide">
+
+    <div class="wide-header">
+        <span class="orange">VENDOR ONBOARDING</span>
+        <h1>Register your company</h1>
+        <p>
+            Create your vendor account to access the IOCL Karnal
+            Gate Pass Management Portal.
+        </p>
+    </div>
+
+    <div class="wide-card">
+
+        {% if form.non_field_errors %}
+            <div class="errors">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <form method="post"
+              enctype="multipart/form-data"
+              class="registration-form"
+              id="vendorRegistrationForm">
+
+            {% csrf_token %}
+
+            <div class="grid">
+
+                {% for field in form %}
+                    <div class="field
+                        {% if field.name == 'address' or field.name == 'operations_description' or field.name == 'supporting_documents' %}
+                            full
+                        {% endif %}
+                    ">
+
+                        <label for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                            {% if field.field.required %}
+                                <span class="required">*</span>
+                            {% endif %}
+                        </label>
+
+                        {{ field }}
+
+                        {% if field.name == 'supporting_documents' %}
+                            <div class="vendor-document-camera">
+                                <div class="camera-actions">
+                                    <button type="button" class="primary" id="startVendorDocumentCamera">
+                                        Open Camera
+                                    </button>
+                                    <button type="button" class="secondary" id="captureVendorDocument" disabled>
+                                        Capture Document
+                                    </button>
+                                    <button type="button" class="secondary" id="stopVendorDocumentCamera" disabled>
+                                        Close Camera
+                                    </button>
+                                </div>
+
+                                <div id="vendorDocumentCameraStatus" class="field-help" aria-live="polite">
+                                    Camera is not active.
+                                </div>
+
+                                <video id="vendorDocumentCamera"
+                                       autoplay
+                                       playsinline
+                                       style="display:none;width:100%;max-width:640px;border-radius:12px;margin-top:12px;background:#111;">
+                                </video>
+
+                                <canvas id="vendorDocumentCanvas" hidden></canvas>
+
+                                <div id="vendorDocumentPreviews"
+                                     class="vendor-document-previews"
+                                     style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+                                </div>
+
+                                <small class="field-help">
+                                    Select files above or open the camera to capture multiple document pages.
+                                    Captured images will be attached to the same upload field.
+                                </small>
+                            </div>
+                        {% endif %}
+
+                        {% if field.help_text %}
+                            <small class="field-help">{{ field.help_text }}</small>
+                        {% endif %}
+
+                        {% for error in field.errors %}
+                            <small class="field-error">{{ error }}</small>
+                        {% endfor %}
+
+
+                    </div>
+                {% endfor %}
+
+            </div>
+
+            <div class="notice">
+                <strong>Important information</strong>
+                <p>
+                    Your unique vendor code will be generated after successful
+                    registration. Your vendor profile will remain Pending until
+                    verified by the IOCL Admin.
+                </p>
+                <p>
+                    Supporting documents must be genuine and legible.
+                    Accepted formats: PDF, JPG, JPEG and PNG. Maximum 5 MB per file
+                    and 10 files per registration.
+                </p>
+            </div>
+
+            <div class="actions">
+                <a class="secondary" href="{% url 'login' %}">
+                    Back to login
+                </a>
+
+                <button class="primary" type="submit">
+                    Create vendor account
+                    <span>→</span>
+                </button>
+            </div>
+
+        </form>
+    </div>
+</section>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const input = document.getElementById("id_supporting_documents");
+    const video = document.getElementById("vendorDocumentCamera");
+    const canvas = document.getElementById("vendorDocumentCanvas");
+    const status = document.getElementById("vendorDocumentCameraStatus");
+    const previewContainer = document.getElementById("vendorDocumentPreviews");
+
+    const openButton = document.getElementById("startVendorDocumentCamera");
+    const captureButton = document.getElementById("captureVendorDocument");
+    const closeButton = document.getElementById("stopVendorDocumentCamera");
+
+    if (!input || !video || !canvas || !openButton || !captureButton || !closeButton) {
+        return;
+    }
+
+    let cameraStream = null;
+    let capturedFiles = [];
+
+    function refreshInputFiles() {
+        const transfer = new DataTransfer();
+
+        // Preserve files selected through the normal file picker.
+        Array.from(input.files || []).forEach(file => transfer.items.add(file));
+
+        // Append images captured through the camera.
+        capturedFiles.forEach(file => transfer.items.add(file));
+
+        input.files = transfer.files;
+    }
+
+    function showCapturedPreview(file) {
+        const imageUrl = URL.createObjectURL(file);
+        const image = document.createElement("img");
+        image.src = imageUrl;
+        image.alt = "Captured supporting document";
+        image.style.cssText =
+            "width:120px;height:150px;object-fit:cover;border:1px solid #d8e2ef;border-radius:8px;";
+        previewContainer.appendChild(image);
+    }
+
+    openButton.addEventListener("click", async function () {
+        try {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error("Camera access requires HTTPS or localhost and a supported browser.");
+            }
+
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+            }
+
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: { ideal: "environment" },
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 }
+                },
+                audio: false
+            });
+
+            video.srcObject = cameraStream;
+            video.style.display = "block";
+            await video.play();
+
+            captureButton.disabled = false;
+            closeButton.disabled = false;
+            status.textContent = "Camera active. Place the document inside the frame and capture it.";
+        } catch (error) {
+            status.textContent = "Unable to open camera: " + error.message;
+        }
+    });
+
+    captureButton.addEventListener("click", function () {
+        if (!video.videoWidth || !video.videoHeight) {
+            status.textContent = "Camera is not ready. Please wait and try again.";
+            return;
+        }
+
+        if (capturedFiles.length + input.files.length >= 10) {
+            status.textContent = "Maximum 10 supporting documents are allowed.";
+            return;
+        }
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        const context = canvas.getContext("2d");
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(function (blob) {
+            if (!blob) {
+                status.textContent = "Could not capture the document. Please try again.";
+                return;
+            }
+
+            const file = new File(
+                [blob],
+                "vendor-document-" + Date.now() + ".jpg",
+                { type: "image/jpeg" }
+            );
+
+            capturedFiles.push(file);
+            refreshInputFiles();
+            showCapturedPreview(file);
+
+            status.textContent =
+                "Document captured and attached. " +
+                (capturedFiles.length + input.files.length) +
+                " file(s) selected in total.";
+        }, "image/jpeg", 0.92);
+    });
+
+    closeButton.addEventListener("click", function () {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+        }
+
+        video.srcObject = null;
+        video.style.display = "none";
+        captureButton.disabled = true;
+        closeButton.disabled = true;
+        status.textContent = "Camera closed. Captured documents remain attached.";
+    });
+
+    // Stop the camera if the user leaves or submits the page.
+    window.addEventListener("beforeunload", function () {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+        }
+    });
+
+    // Rebuild the input list when the user chooses files, preserving camera captures.
+    input.addEventListener("change", function () {
+        const total = input.files.length + capturedFiles.length;
+        status.textContent = total + " supporting document(s) selected.";
+    });
+});
+</script>
+
+{% endblock %}

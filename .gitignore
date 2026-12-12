@@ -21,6 +21,7 @@ virtualenv/
 # Django
 # ==========================================
 *.log
+*.sqlite3
 local_settings.py
 staticfiles/
 media/

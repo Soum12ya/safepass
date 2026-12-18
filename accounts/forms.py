@@ -5,47 +5,74 @@ from django.core.exceptions import ValidationError
 from .models import ( 
     VendorProfile, 
     VendorSupportingDocument,
-    Operation, 
+    Operation,
+    Party,
+    TTMaster,
+    EntityMaster,
     EmployeeProfile,
     Worker,
     WorkerDocument,
+    WorkerMedicalRecord,
+    WorkerVerification,
+    WorkerTraining,
+    WorkerDrivingLicence,
+    WorkerAssignment,
     GatePassApplication,
 )
 from pathlib import Path
 from django.db import transaction, models
 from django.utils import timezone
 
+
+def validate_upload(uploaded_file):
+    """Validate uploaded worker compliance documents.
+
+    Accepted formats: PDF, JPG, JPEG and PNG. Maximum size: 5 MB.
+    """
+    if not uploaded_file:
+        return uploaded_file
+
+    allowed_extensions = {".pdf", ".jpg", ".jpeg", ".png"}
+    max_size = 5 * 1024 * 1024  # 5 MB
+
+    extension = Path(uploaded_file.name).suffix.lower()
+    if extension not in allowed_extensions:
+        raise ValidationError(
+            "Only PDF, JPG, JPEG and PNG files are allowed."
+        )
+
+    if uploaded_file.size > max_size:
+        raise ValidationError("File size must not exceed 5 MB.")
+
+    return uploaded_file
+
 User = get_user_model()
 
 
 
 class RoleAuthenticationForm(AuthenticationForm):
+    """Authenticate employees, administrators and vendors by User ID.
 
-    LOGIN_CHOICES = (
-        ("EMPLOYEE", "Employee Login"),
-        ("VENDOR", "Vendor Login"),
-    )
+    Employees may use their official Employee Code or registered email.
+    Administrators use their registered email.
+    Vendors may use their Vendor Code, registered email or mobile number.
+    The account type is detected automatically; no login_type field is needed.
+    """
 
     error_messages = {
         "invalid_login": (
-            "Invalid login ID or password. "
-            "Check your credentials and selected account type."
+            "Invalid User ID or password. Please check your credentials."
         ),
         "inactive": "This account is inactive. Please contact the administrator.",
     }
 
-    login_type = forms.ChoiceField(
-        choices=LOGIN_CHOICES,
-        initial="EMPLOYEE",
-        widget=forms.RadioSelect,
-        label="Login as",
-    )
-
     username = forms.CharField(
-        label="Login ID",
+        label="User ID",
         widget=forms.TextInput(attrs={
-            "placeholder": "Enter your Employee ID or email",
+            "placeholder": "Enter your User ID",
             "autocomplete": "username",
+            "autocapitalize": "none",
+            "spellcheck": "false",
         }),
     )
 
@@ -59,86 +86,96 @@ class RoleAuthenticationForm(AuthenticationForm):
     )
 
     def clean(self):
+        # Deliberately use Form.clean rather than AuthenticationForm.clean,
+        # because the parent implementation authenticates by username only.
         cleaned_data = super(AuthenticationForm, self).clean()
 
-        identifier = cleaned_data.get("username", "").strip()
+        identifier = (cleaned_data.get("username") or "").strip()
         password = cleaned_data.get("password")
-        login_type = cleaned_data.get("login_type")
 
-        if not identifier or not password or not login_type:
+        if not identifier or not password:
             return cleaned_data
 
-        user = None
+        candidates = {}
 
-        if login_type == "EMPLOYEE":
+        # 1. Resolve an official IOCL Employee Code.
+        employee = (
+            EmployeeProfile.objects
+            .select_related("user")
+            .filter(employee_id__iexact=identifier)
+            .first()
+        )
+        if employee:
+            candidates[employee.user_id] = employee.user
 
-            # First: resolve an official IOCL Employee Code.
-            employee = (
-                EmployeeProfile.objects
-                .select_related("user")
-                .filter(employee_id__iexact=identifier)
-                .first()
+        # 2. Resolve an administrator, employee or legacy plant manager by email.
+        email_user = User.objects.filter(email__iexact=identifier).first()
+        if email_user and (
+            email_user.role in (
+                User.Roles.ADMIN,
+                User.Roles.EMPLOYEE,
+                User.Roles.PLANT_MANAGER,
             )
-
-            if employee and employee.is_active:
-                user = employee.user
-
-            # Second: resolve an employee/admin using registered email.
-            if user is None:
-                candidate = User.objects.filter(
-                    email__iexact=identifier
-                ).first()
-
-                if candidate and candidate.role in (
-                    User.Roles.ADMIN,
-                    User.Roles.EMPLOYEE,
-                    User.Roles.PLANT_MANAGER,
-                ):
-                    user = candidate
-
-                elif candidate and candidate.is_superuser:
-                    user = candidate
-
-        elif login_type == "VENDOR":
-
-            # Vendor can use email, vendor code or registered mobile.
-            matches = VendorProfile.objects.filter(
-                models.Q(user__email__iexact=identifier)
-                | models.Q(vendor_code__iexact=identifier)
-                | models.Q(mobile=identifier)
-            ).select_related("user")
-
-            # Avoid ambiguous login if multiple vendors share a mobile.
-            if matches.count() == 1:
-                vendor = matches.first()
-
-                if (
-                    vendor.user.role == User.Roles.VENDOR
-                    and vendor.status == VendorProfile.Status.ACTIVE
-                ):
-                    user = vendor.user
-
-        # Verify password and account status.
-        if (
-            user is None
-            or not user.is_active
-            or not user.check_password(password)
+            or email_user.is_superuser
         ):
+            candidates[email_user.pk] = email_user
+
+        # 3. Resolve vendor by email, Vendor Code or registered mobile.
+        # Reject a mobile identifier shared by multiple vendor profiles.
+        vendor_matches = VendorProfile.objects.filter(
+            models.Q(user__email__iexact=identifier)
+            | models.Q(vendor_code__iexact=identifier)
+            | models.Q(mobile=identifier)
+        ).select_related("user")
+
+        if vendor_matches.count() == 1:
+            vendor = vendor_matches.first()
+            if (
+                vendor.user.role == User.Roles.VENDOR
+                and vendor.status == VendorProfile.Status.ACTIVE
+            ):
+                candidates[vendor.user_id] = vendor.user
+
+        # 4. Check password and account-specific activation state.
+        authenticated_users = []
+
+        for candidate in candidates.values():
+            if not candidate.is_active or not candidate.check_password(password):
+                continue
+
+            if candidate.is_superuser or candidate.role == User.Roles.ADMIN:
+                authenticated_users.append(candidate)
+                continue
+
+            if candidate.role == User.Roles.EMPLOYEE:
+                is_active_employee = EmployeeProfile.objects.filter(
+                    user=candidate,
+                    is_active=True,
+                ).exists()
+                if is_active_employee:
+                    authenticated_users.append(candidate)
+                continue
+
+            if candidate.role == User.Roles.PLANT_MANAGER:
+                authenticated_users.append(candidate)
+                continue
+
+            if candidate.role == User.Roles.VENDOR:
+                is_active_vendor = VendorProfile.objects.filter(
+                    user=candidate,
+                    status=VendorProfile.Status.ACTIVE,
+                ).exists()
+                if is_active_vendor:
+                    authenticated_users.append(candidate)
+
+        # More than one matching account is ambiguous and must not authenticate.
+        if len(authenticated_users) != 1:
             self.user_cache = None
             raise self.get_invalid_login_error()
 
-        # Employee profiles must also be active.
-        if user.role == User.Roles.EMPLOYEE:
-            if not EmployeeProfile.objects.filter(
-                user=user,
-                is_active=True,
-            ).exists():
-                self.user_cache = None
-                raise self.get_invalid_login_error()
-
+        user = authenticated_users[0]
         self.user_cache = user
         self.confirm_login_allowed(user)
-
         return cleaned_data
 
 
@@ -251,7 +288,7 @@ class VendorRegistrationForm(forms.Form):
 
     def clean_aadhaar_number(self):
         value = self.cleaned_data.get("aadhaar_number", "").strip()
-        if not value.isdigit() or len(value) != 12:
+        if not value.isascii() or not value.isdigit() or len(value) != 12:
             raise ValidationError("Enter a valid 12-digit Aadhaar number.")
         return value
 
@@ -309,11 +346,18 @@ class VendorRegistrationForm(forms.Form):
             gst_number=data.get("gst_number", ""),
             pan_number=data.get("pan_number", ""),
             company_type=data["company_type"],
-            aadhaar_number=data["aadhaar_number"],
             operations_description=data["operations_description"],
         )
+        # Encrypt Aadhaar immediately; do not persist the legacy plaintext field.
+        profile.set_aadhaar_number(data["aadhaar_number"])
         profile.vendor_code = f"IOCL-KBP-V{profile.pk:05d}"
-        profile.save(update_fields=["vendor_code"])
+        profile.save(update_fields=[
+            "vendor_code",
+            "aadhaar_number",
+            "aadhaar_encrypted",
+            "aadhaar_last4",
+            "aadhaar_lookup_hash",
+        ])
 
         uploaded_files = data.get("supporting_documents", [])
         for uploaded_file in uploaded_files:
@@ -413,7 +457,7 @@ class EmployeeCreateForm(forms.Form):
 
         user = User.objects.create_user(
             email=data["email"],
-            password="Comsysit@123",
+            password="iocl@123",
             full_name=data["full_name"].strip(),
             role=User.Roles.EMPLOYEE,
             is_active=True,
@@ -434,6 +478,11 @@ class EmployeeCreateForm(forms.Form):
 
 
 class WorkerForm(forms.ModelForm):
+    """Worker details form with Aadhaar-first workflow support.
+
+    The view should validate Aadhaar before showing this form. Existing worker
+    records can be edited without re-entering the Aadhaar number.
+    """
 
     aadhaar_number = forms.CharField(
         label="Aadhaar Card Number",
@@ -445,14 +494,29 @@ class WorkerForm(forms.ModelForm):
             "maxlength": "12",
             "autocomplete": "off",
         }),
-        help_text="Aadhaar number is encrypted before being saved.",
+        help_text="Aadhaar is encrypted before it is saved.",
+    )
+
+    skill_entity = forms.ModelChoiceField(
+        queryset=EntityMaster.objects.none(),
+        required=False,
+        label="Skill Category",
+        empty_label="Select skill category",
+    )
+    designation_entity = forms.ModelChoiceField(
+        queryset=EntityMaster.objects.none(),
+        required=False,
+        label="Designation",
+        empty_label="Select designation",
     )
 
     class Meta:
         model = Worker
-
         fields = [
             "full_name",
+            "father_name",
+            "email",
+            "identity_mark",
             "photo",
             "date_of_birth",
             "gender",
@@ -465,166 +529,126 @@ class WorkerForm(forms.ModelForm):
             "emergency_contact_name",
             "emergency_contact_mobile",
         ]
-
         widgets = {
-            "full_name": forms.TextInput(attrs={
-                "placeholder": "Enter worker's full name",
-            }),
-            "date_of_birth": forms.DateInput(attrs={
-                "type": "date",
-            }),
+            "full_name": forms.TextInput(attrs={"placeholder": "Enter worker's full name"}),
+            "father_name": forms.TextInput(attrs={"placeholder": "Enter father's name"}),
+            "email": forms.EmailInput(attrs={"placeholder": "Worker email address (optional)"}),
+            "identity_mark": forms.TextInput(attrs={"placeholder": "Visible identification mark (optional)"}),
+            "date_of_birth": forms.DateInput(attrs={"type": "date"}),
             "gender": forms.Select(),
             "mobile": forms.TextInput(attrs={
                 "placeholder": "10-digit mobile number",
                 "inputmode": "numeric",
                 "maxlength": "10",
             }),
-            "address": forms.Textarea(attrs={
-                "rows": 3,
-                "placeholder": "Enter complete residential address",
-            }),
+            "address": forms.Textarea(attrs={"rows": 3, "placeholder": "Enter complete residential address"}),
             "worker_type": forms.Select(),
-            "designation": forms.TextInput(attrs={
-                "placeholder": "e.g. Technician, Electrician, Driver",
-            }),
-            "joining_date": forms.DateInput(attrs={
-                "type": "date",
-            }),
-            "emergency_contact_name": forms.TextInput(attrs={
-                "placeholder": "Emergency contact person's name",
-            }),
+            "designation": forms.TextInput(attrs={"placeholder": "Select a designation below or enter a designation"}),
+            "joining_date": forms.DateInput(attrs={"type": "date"}),
+            "emergency_contact_name": forms.TextInput(attrs={"placeholder": "Emergency contact person's name"}),
             "emergency_contact_mobile": forms.TextInput(attrs={
                 "placeholder": "10-digit mobile number",
                 "inputmode": "numeric",
                 "maxlength": "10",
             }),
-            "photo": forms.ClearableFileInput(attrs={
-                "accept": ".jpg,.jpeg,.png",
-            }),
+            "photo": forms.ClearableFileInput(attrs={"accept": ".jpg,.jpeg,.png,image/*"}),
             "blood_group": forms.Select(),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, vendor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.vendor = vendor
 
-        # Photograph is mandatory for a new worker.
-        # During editing, an existing photograph can be retained.
+        self.fields["skill_entity"].queryset = EntityMaster.objects.filter(
+            category=EntityMaster.Categories.SKILL_CATEGORY,
+            is_active=True,
+        ).order_by("display_order", "name")
+        self.fields["designation_entity"].queryset = EntityMaster.objects.filter(
+            category=EntityMaster.Categories.DESIGNATION,
+            is_active=True,
+        ).order_by("display_order", "name")
+
+        # Keep legacy fields available for compatibility with existing records.
+        # A selected master value is copied into these fields during save().
+        self.fields["worker_type"].required = True
+        self.fields["designation"].required = True
+
         self.fields["photo"].required = not bool(
             self.instance and self.instance.pk and self.instance.photo
         )
-
         self.fields["blood_group"].required = True
 
         if self.instance and self.instance.pk:
+            self.initial["skill_entity"] = self.instance.skill_entity_id
+            self.initial["designation_entity"] = self.instance.designation_entity_id
             if self.instance.aadhaar_last4:
                 self.fields["aadhaar_number"].help_text = (
-                    "Aadhaar ending in XXXX-"
-                    f"{self.instance.aadhaar_last4}. "
-                    "Leave blank to keep the existing number."
+                    f"Aadhaar ending in XXXX-{self.instance.aadhaar_last4}. "
+                    "Leave blank to retain the existing number."
                 )
 
     def clean_photo(self):
         photo = self.cleaned_data.get("photo")
-
         if not photo:
             if self.instance and self.instance.pk and self.instance.photo:
                 return self.instance.photo
-
             raise ValidationError("Worker photograph is required.")
-
         if photo.size > 5 * 1024 * 1024:
-            raise ValidationError(
-                "Worker photograph cannot exceed 5 MB."
-            )
-
-        extension = Path(photo.name).suffix.lower()
-
-        if extension not in [".jpg", ".jpeg", ".png"]:
-            raise ValidationError(
-                "Only JPG, JPEG and PNG photographs are allowed."
-            )
-
+            raise ValidationError("Worker photograph cannot exceed 5 MB.")
+        if Path(photo.name).suffix.lower() not in {".jpg", ".jpeg", ".png"}:
+            raise ValidationError("Only JPG, JPEG and PNG photographs are allowed.")
         return photo
 
     def clean_aadhaar_number(self):
-        aadhaar = self.cleaned_data.get(
-            "aadhaar_number", ""
-        ).strip()
-
-        # Allow an unchanged Aadhaar number when editing.
+        aadhaar = (self.cleaned_data.get("aadhaar_number") or "").strip()
         if not aadhaar:
-            if (
-                self.instance
-                and self.instance.pk
-                and self.instance.aadhaar_encrypted
-            ):
+            if self.instance and self.instance.pk and self.instance.aadhaar_encrypted:
                 return ""
-
-            raise ValidationError(
-                "Aadhaar Card Number is mandatory."
-            )
-
-        if not aadhaar.isdigit() or len(aadhaar) != 12:
-            raise ValidationError(
-                "Enter a valid 12-digit Aadhaar number."
-            )
-
+            raise ValidationError("Aadhaar Card Number is mandatory.")
+        if not aadhaar.isascii() or not aadhaar.isdigit() or len(aadhaar) != 12:
+            raise ValidationError("Enter a valid 12-digit Aadhaar number.")
         return aadhaar
 
     def clean_mobile(self):
         mobile = self.cleaned_data["mobile"].strip()
-
-        if (
-            not mobile.isdigit()
-            or len(mobile) != 10
-            or mobile[0] not in "6789"
-        ):
-            raise ValidationError(
-                "Enter a valid 10-digit Indian mobile number."
-            )
-
+        if not mobile.isdigit() or len(mobile) != 10 or mobile[0] not in "6789":
+            raise ValidationError("Enter a valid 10-digit Indian mobile number.")
         return mobile
 
     def clean_emergency_contact_mobile(self):
-        mobile = self.cleaned_data.get(
-            "emergency_contact_mobile", ""
-        ).strip()
-
+        mobile = (self.cleaned_data.get("emergency_contact_mobile") or "").strip()
         if mobile and (
-            not mobile.isdigit()
-            or len(mobile) != 10
-            or mobile[0] not in "6789"
+            not mobile.isdigit() or len(mobile) != 10 or mobile[0] not in "6789"
         ):
-            raise ValidationError(
-                "Enter a valid 10-digit emergency contact number."
-            )
-
+            raise ValidationError("Enter a valid 10-digit emergency contact number.")
         return mobile
 
     def clean_date_of_birth(self):
         from datetime import date
-
         dob = self.cleaned_data["date_of_birth"]
-
         if dob >= date.today():
-            raise ValidationError(
-                "Date of birth must be in the past."
-            )
-
+            raise ValidationError("Date of birth must be in the past.")
         return dob
 
     def save(self, commit=True):
         worker = super().save(commit=False)
-
         aadhaar = self.cleaned_data.get("aadhaar_number")
+        skill = self.cleaned_data.get("skill_entity")
+        designation_entity = self.cleaned_data.get("designation_entity")
 
         if aadhaar:
             worker.set_aadhaar_number(aadhaar)
 
+        worker.skill_entity = skill
+        worker.designation_entity = designation_entity
+        if skill:
+            worker.skill_category = skill.name
+        if designation_entity:
+            worker.designation = designation_entity.name
+
         if commit:
             worker.save()
             self.save_m2m()
-
         return worker
 
 
@@ -673,6 +697,7 @@ class GatePassApplicationForm(forms.ModelForm):
         fields = [
             "worker",
             "assigned_officer",
+            "assignment",
             "pass_type",
             "purpose",
             "requested_start_date",
@@ -685,6 +710,10 @@ class GatePassApplicationForm(forms.ModelForm):
             }),
 
             "assigned_officer": forms.Select(attrs={
+                "class": "form-control",
+            }),
+
+            "assignment": forms.Select(attrs={
                 "class": "form-control",
             }),
 
@@ -711,6 +740,7 @@ class GatePassApplicationForm(forms.ModelForm):
         labels = {
             "worker": "Select Worker",
             "assigned_officer": "IOCL Approving Officer",
+            "assignment": "Worker Assignment (optional)",
             "pass_type": "Gate Pass Type",
             "purpose": "Purpose of Visit / Work",
             "requested_start_date": "Valid From",
@@ -730,6 +760,15 @@ class GatePassApplicationForm(forms.ModelForm):
         )
 
         # Only active IOCL employees can receive applications.
+        self.fields["assignment"].queryset = (
+            WorkerAssignment.objects.filter(
+                worker__vendor=vendor,
+                worker__is_active=True,
+                status=WorkerAssignment.Status.ACTIVE,
+            ).select_related("worker").order_by("-created_at")
+            if vendor else WorkerAssignment.objects.none()
+        )
+
         self.fields["assigned_officer"].queryset = (
             EmployeeProfile.objects.filter(
                 is_active=True,
@@ -746,6 +785,14 @@ class GatePassApplicationForm(forms.ModelForm):
 
         start_date = cleaned_data.get("requested_start_date")
         end_date = cleaned_data.get("requested_end_date")
+        worker = cleaned_data.get("worker")
+        assignment = cleaned_data.get("assignment")
+
+        if assignment and worker and assignment.worker_id != worker.pk:
+            self.add_error(
+                "assignment",
+                "Select an assignment belonging to the selected worker.",
+            )
 
         today = timezone.localdate()
 
@@ -776,6 +823,14 @@ class GatePassApplicationForm(forms.ModelForm):
 
 
 class GatePassDetailsForm(forms.Form):
+
+    assignment = forms.ModelChoiceField(
+        queryset=WorkerAssignment.objects.none(),
+        required=False,
+        label="Worker Assignment (optional)",
+        empty_label="No specific assignment",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
 
     assigned_officer = forms.ModelChoiceField(
         queryset=EmployeeProfile.objects.none(),
@@ -819,8 +874,18 @@ class GatePassDetailsForm(forms.Form):
         }),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, vendor=None, worker=None, **kwargs):
         super().__init__(*args, **kwargs)
+
+        self.fields["assignment"].queryset = (
+            WorkerAssignment.objects.filter(
+                worker__vendor=vendor,
+                worker=worker,
+                worker__is_active=True,
+                status=WorkerAssignment.Status.ACTIVE,
+            ).order_by("-created_at")
+            if vendor and worker else WorkerAssignment.objects.none()
+        )
 
         self.fields["assigned_officer"].queryset = (
             EmployeeProfile.objects.filter(
@@ -864,3 +929,388 @@ class GatePassDetailsForm(forms.Form):
                     )
 
         return cleaned_data
+
+
+# =========================================================
+# ADDITIONAL WORKER COMPLIANCE / VERIFICATION FORMS
+# =========================================================
+
+class WorkerMedicalRecordForm(forms.ModelForm):
+    """Vendor-submitted medical fitness information; excludes HIV data."""
+
+    class Meta:
+        model = WorkerMedicalRecord
+        fields = [
+            "eyesight_result",
+            "eyesight_checkup_date",
+            "medical_fitness_from",
+            "medical_fitness_until",
+            "medical_fitness_document",
+        ]
+        widgets = {
+            "eyesight_checkup_date": forms.DateInput(attrs={"type": "date"}),
+            "medical_fitness_from": forms.DateInput(attrs={"type": "date"}),
+            "medical_fitness_until": forms.DateInput(attrs={"type": "date"}),
+            "eyesight_result": forms.TextInput(attrs={
+                "placeholder": "Enter only the required fitness outcome",
+            }),
+            "medical_fitness_document": forms.ClearableFileInput(attrs={
+                "accept": ".pdf,.jpg,.jpeg,.png",
+            }),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("medical_fitness_from")
+        end = cleaned.get("medical_fitness_until")
+        if start and end and end < start:
+            self.add_error(
+                "medical_fitness_until",
+                "Medical fitness end date cannot be before its start date.",
+            )
+        uploaded = cleaned.get("medical_fitness_document")
+        if uploaded and not isinstance(uploaded, str):
+            validate_upload(uploaded)
+        return cleaned
+
+
+class WorkerVerificationForm(forms.ModelForm):
+    class Meta:
+        model = WorkerVerification
+        fields = [
+            "status",
+            "police_station",
+            "reference_name",
+            "reference_number",
+            "valid_from",
+            "valid_until",
+            "document",
+            "remarks",
+        ]
+        widgets = {
+            "valid_from": forms.DateInput(attrs={"type": "date"}),
+            "valid_until": forms.DateInput(attrs={"type": "date"}),
+            "remarks": forms.Textarea(attrs={"rows": 3}),
+            "document": forms.ClearableFileInput(attrs={
+                "accept": ".pdf,.jpg,.jpeg,.png",
+            }),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("valid_from")
+        end = cleaned.get("valid_until")
+        if start and end and end < start:
+            self.add_error(
+                "valid_until",
+                "Verification end date cannot be before its start date.",
+            )
+        return cleaned
+
+
+class WorkerTrainingForm(forms.ModelForm):
+    class Meta:
+        model = WorkerTraining
+        fields = [
+            "training_type",
+            "training_name",
+            "certificate_number",
+            "valid_from",
+            "valid_until",
+            "document",
+            "remarks",
+        ]
+        widgets = {
+            "valid_from": forms.DateInput(attrs={"type": "date"}),
+            "valid_until": forms.DateInput(attrs={"type": "date"}),
+            "remarks": forms.Textarea(attrs={"rows": 3}),
+            "document": forms.ClearableFileInput(attrs={
+                "accept": ".pdf,.jpg,.jpeg,.png",
+            }),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("valid_from")
+        end = cleaned.get("valid_until")
+        if start and end and end < start:
+            self.add_error(
+                "valid_until",
+                "Training end date cannot be before its start date.",
+            )
+        return cleaned
+
+
+class WorkerDrivingLicenceForm(forms.ModelForm):
+    class Meta:
+        model = WorkerDrivingLicence
+        fields = [
+            "licence_number",
+            "issuing_rto",
+            "issue_date",
+            "valid_from",
+            "valid_until",
+            "vehicle_classes",
+            "document",
+        ]
+        widgets = {
+            "issue_date": forms.DateInput(attrs={"type": "date"}),
+            "valid_from": forms.DateInput(attrs={"type": "date"}),
+            "valid_until": forms.DateInput(attrs={"type": "date"}),
+            "document": forms.ClearableFileInput(attrs={
+                "accept": ".pdf,.jpg,.jpeg,.png",
+            }),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("valid_from")
+        end = cleaned.get("valid_until")
+        if start and end and end < start:
+            self.add_error(
+                "valid_until",
+                "Licence end date cannot be before its start date.",
+            )
+        return cleaned
+
+
+class WorkerAssignmentForm(forms.ModelForm):
+    class Meta:
+        model = WorkerAssignment
+        fields = [
+            "party",
+            "truck",
+            "order_number",
+            "card_type",
+            "officer_in_charge",
+            "valid_from",
+            "valid_until",
+            "status",
+        ]
+        widgets = {
+            "valid_from": forms.DateInput(attrs={"type": "date"}),
+            "valid_until": forms.DateInput(attrs={"type": "date"}),
+            "order_number": forms.TextInput(attrs={"placeholder": "Enter work order number"}),
+        }
+
+    def __init__(self, *args, vendor=None, worker=None, admin_mode=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.vendor = vendor
+        self.worker = worker
+        self.admin_mode = admin_mode
+
+        parties = Party.objects.filter(is_active=True)
+        if vendor and not admin_mode:
+            parties = parties.filter(
+                models.Q(vendor=vendor) | models.Q(authorised_vendors=vendor)
+            ).distinct()
+        elif not admin_mode:
+            parties = Party.objects.none()
+        self.fields["party"].queryset = parties.order_by("name")
+        self.fields["party"].required = False
+        self.fields["party"].empty_label = "Select party"
+
+        trucks = TTMaster.objects.filter(is_active=True)
+        if vendor and not admin_mode:
+            trucks = trucks.filter(
+                models.Q(party__vendor=vendor) |
+                models.Q(party__authorised_vendors=vendor)
+            ).distinct()
+        elif not admin_mode:
+            trucks = TTMaster.objects.none()
+        self.fields["truck"].queryset = trucks.select_related("party").order_by("tt_number")
+        self.fields["truck"].required = False
+        self.fields["truck"].empty_label = "Select truck"
+
+        self.fields["officer_in_charge"].queryset = EmployeeProfile.objects.filter(
+            is_active=True,
+            user__is_active=True,
+            user__role=User.Roles.EMPLOYEE,
+        ).select_related("user").order_by("employee_id")
+        self.fields["officer_in_charge"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        party = cleaned.get("party")
+        truck = cleaned.get("truck")
+        start = cleaned.get("valid_from")
+        end = cleaned.get("valid_until")
+
+        if truck and party and truck.party_id != party.pk:
+            self.add_error("truck", "Select a truck registered under the selected party.")
+        if truck and not party:
+            cleaned["party"] = truck.party
+        if start and end and end < start:
+            self.add_error("valid_until", "Assignment end date cannot be before its start date.")
+        return cleaned
+
+    def save(self, commit=True):
+        assignment = super().save(commit=False)
+        if assignment.party:
+            assignment.party_name = assignment.party.name
+        if assignment.truck:
+            assignment.truck_number = assignment.truck.tt_number
+        if commit:
+            assignment.save()
+            self.save_m2m()
+        return assignment
+
+
+
+# =========================================================
+# PARTY / TRUCK / ENTITY MASTER FORMS
+# =========================================================
+
+class PartyForm(forms.ModelForm):
+    """Create or edit a contractor, transporter or service-provider party."""
+
+    class Meta:
+        model = Party
+        fields = [
+            "category_type",
+            "sap_code",
+            "name",
+            "email",
+            "phone",
+            "party_type",
+            "address",
+            "is_active",
+        ]
+        widgets = {
+            "address": forms.Textarea(attrs={"rows": 3}),
+            "sap_code": forms.TextInput(attrs={"placeholder": "Enter SAP code"}),
+            "name": forms.TextInput(attrs={"placeholder": "Enter party / contractor name"}),
+            "phone": forms.TextInput(attrs={"placeholder": "Contact number"}),
+        }
+
+    def clean_sap_code(self):
+        value = (self.cleaned_data.get("sap_code") or "").strip().upper()
+        if value:
+            qs = Party.objects.filter(sap_code__iexact=value)
+            if self.instance and self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise ValidationError("This SAP code is already registered.")
+        return value or None
+
+    def clean_phone(self):
+        return (self.cleaned_data.get("phone") or "").strip()
+
+
+class TTMasterForm(forms.ModelForm):
+    """Register a tanker truck under a party."""
+
+    class Meta:
+        model = TTMaster
+        fields = [
+            "party",
+            "tt_number",
+            "capacity",
+            "engine_number",
+            "chassis_number",
+            "calibration_date",
+            "fitness_validity",
+            "green_card_status",
+            "valid_from",
+            "valid_until",
+            "is_active",
+        ]
+        widgets = {
+            "calibration_date": forms.DateInput(attrs={"type": "date"}),
+            "fitness_validity": forms.DateInput(attrs={"type": "date"}),
+            "valid_from": forms.DateInput(attrs={"type": "date"}),
+            "valid_until": forms.DateInput(attrs={"type": "date"}),
+            "tt_number": forms.TextInput(attrs={"placeholder": "Enter truck registration number"}),
+            "capacity": forms.TextInput(attrs={"placeholder": "e.g. 12 KL"}),
+        }
+
+    def __init__(self, *args, vendor=None, admin_mode=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        parties = Party.objects.filter(is_active=True)
+        if vendor and not admin_mode:
+            parties = parties.filter(
+                models.Q(vendor=vendor) | models.Q(authorised_vendors=vendor)
+            ).distinct()
+        elif not admin_mode:
+            parties = Party.objects.none()
+        self.fields["party"].queryset = parties.order_by("name")
+        self.fields["party"].empty_label = "Select party"
+
+    def clean_tt_number(self):
+        value = (self.cleaned_data["tt_number"] or "").strip().upper()
+        qs = TTMaster.objects.filter(tt_number__iexact=value)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise ValidationError("This truck number is already registered.")
+        return value
+
+    def clean(self):
+        cleaned = super().clean()
+        calibration = cleaned.get("calibration_date")
+        fitness = cleaned.get("fitness_validity")
+        start = cleaned.get("valid_from")
+        end = cleaned.get("valid_until")
+        if calibration and fitness and fitness < calibration:
+            self.add_error("fitness_validity", "Fitness validity cannot be before calibration date.")
+        if start and end and end < start:
+            self.add_error("valid_until", "Truck validity end date cannot be before its start date.")
+        return cleaned
+
+
+class EntityMasterForm(forms.ModelForm):
+    """Admin-managed options for worker type, designation, skill and card type."""
+
+    class Meta:
+        model = EntityMaster
+        fields = [
+            "category",
+            "name",
+            "code",
+            "description",
+            "display_order",
+            "is_active",
+        ]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Enter option name"}),
+            "description": forms.TextInput(attrs={"placeholder": "Optional description"}),
+        }
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        qs = EntityMaster.objects.filter(
+            category=self.data.get("category", self.instance.category if self.instance.pk else ""),
+            name__iexact=name,
+        )
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise ValidationError("This option already exists in the selected category.")
+        return name
+
+
+class VendorPartySelectionForm(forms.Form):
+    """Select which centrally managed parties a vendor is authorised to use."""
+
+    parties = forms.ModelMultipleChoiceField(
+        queryset=Party.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="Authorised parties",
+    )
+
+    def __init__(self, *args, vendor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.vendor = vendor
+        self.fields["parties"].queryset = Party.objects.filter(
+            vendor__isnull=True,
+            is_active=True,
+        ).order_by("name")
+        if vendor and not self.is_bound:
+            self.initial["parties"] = vendor.parties.values_list("pk", flat=True)
+
+    def save(self):
+        if not self.vendor:
+            raise ValueError("A vendor profile is required to save party permissions.")
+        self.vendor.parties.set(self.cleaned_data["parties"])
+        return self.vendor

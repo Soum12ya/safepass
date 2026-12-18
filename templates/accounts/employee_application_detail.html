@@ -1,618 +1,371 @@
-
 {% extends 'base.html' %}
-
-{% block title %}Application Details | IOCL Karnal{% endblock %}
+{% block title %}Application #{{ application.pk }} | Officer Review{% endblock %}
 
 {% block content %}
-
-<style>
-    .application-detail-page {
-        display: flex;
-        flex-direction: column;
-        gap: 22px;
-    }
-
-    /* Employee Review Panel */
-    .review-panel {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 26px;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-    }
-
-    .review-panel h2 {
-        color: #123b68;
-        font-size: 22px;
-        font-weight: 700;
-        margin: 0 0 10px;
-    }
-
-    .review-description {
-        color: #64748b;
-        font-size: 14px;
-        line-height: 1.6;
-        margin: 0 0 22px;
-    }
-
-    .review-panel label {
-        display: block;
-        color: #334155;
-        font-size: 14px;
-        font-weight: 600;
-        margin-bottom: 9px;
-    }
-
-    .review-panel textarea {
-        width: 100%;
-        min-height: 120px;
-        padding: 13px 15px;
-        border: 1px solid #cbd5e1;
-        border-radius: 9px;
-        font-family: inherit;
-        font-size: 14px;
-        line-height: 1.6;
-        resize: vertical;
-        outline: none;
-        box-sizing: border-box;
-        transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    .review-panel textarea:focus {
-        border-color: #1d4ed8;
-        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.10);
-    }
-
-    .review-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 20px;
-    }
-
-    .review-btn {
-        border: none;
-        border-radius: 8px;
-        padding: 12px 18px;
-        color: #ffffff;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: opacity 0.2s, transform 0.2s;
-    }
-
-    .review-btn:hover {
-        opacity: 0.9;
-        transform: translateY(-1px);
-    }
-
-    .review-approve {
-        background: #15803d;
-    }
-
-    .review-return {
-        background: #d97706;
-    }
-
-    .review-reject {
-        background: #dc2626;
-    }
-
-    .review-closed {
-        background: #f1f5f9;
-        border: 1px solid #e2e8f0;
-        border-radius: 9px;
-        padding: 16px;
-        color: #475569;
-        font-size: 14px;
-        line-height: 1.6;
-    }
-
-    .review-remarks {
-        margin-top: 20px;
-        padding: 16px;
-        background: #fff7ed;
-        border: 1px solid #fed7aa;
-        border-radius: 9px;
-    }
-
-    .review-remarks p {
-        color: #7c2d12;
-        margin: 8px 0 0;
-        line-height: 1.6;
-    }
-
-    .document-note {
-        color: #64748b;
-        font-size: 13px;
-        line-height: 1.6;
-        margin-top: 14px;
-    }
-
-    @media (max-width: 640px) {
-        .review-panel {
-            padding: 18px;
-        }
-
-        .review-actions {
-            flex-direction: column;
-        }
-
-        .review-btn {
-            width: 100%;
-        }
-    }
-</style>
-
-<section class="dash application-detail-page">
-
-    <!-- Page Header -->
-    <div class="dashhead">
+<section class="portal-page compact-app-page">
+    <div class="page-heading" style="margin-bottom:10px;">
         <div>
-            <span class="eyebrow">EMPLOYEE PORTAL</span>
-            <h1>Application #{{ application.id }}</h1>
-            <p>Review worker information and gate pass application details.</p>
+            <span class="eyebrow">OFFICER VERIFICATION · APPLICATION #{{ application.pk }}</span>
+            <h1 style="margin:2px 0;font-size:22px;">
+                {{ worker.full_name }}
+                <small style="font-size:13px;font-weight:700;color:#64748b;">({{ worker.worker_code }})</small>
+            </h1>
         </div>
-
-        <a href="{% url 'employee_applications' %}" class="btn btn-secondary">
-            &larr; Back to Applications
-        </a>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span class="app-status-badge st-{{ application.status|lower }}">{{ application.get_status_display }}</span>
+            {% if issued_pass %}
+                <a class="btn-primary" href="{% url 'gate_pass_pdf' issued_pass.pk %}" target="_blank" style="padding:7px 14px;font-size:12px;">🖨 Print / Download Pass</a>
+            {% endif %}
+            <a class="btn-light" href="{% url 'employee_applications' %}">← Assigned Applications</a>
+        </div>
     </div>
 
-    <!-- Application Status -->
-    <article class="content application-status-card">
-        <div>
-            <span class="detail-label">APPLICATION STATUS</span>
-            <h2>{{ application.get_status_display }}</h2>
-            <p>
-                Submitted:
-                {% if application.submitted_at %}
-                    {{ application.submitted_at|date:"d M Y, h:i A" }}
-                {% else %}
-                    Not submitted
-                {% endif %}
-            </p>
-        </div>
-
-        <span class="status-pill status-{{ application.status|lower }}">
-            {{ application.get_status_display }}
-        </span>
-    </article>
-
-    <!-- Application Information -->
-    <article class="content">
-        <div class="section-heading">
-            <div>
-                <h2>Gate Pass Information</h2>
-                <p>Details of the requested gate pass.</p>
-            </div>
-        </div>
-
-        <div class="detail-grid">
-            <div class="detail-item">
-                <span class="detail-label">Application ID</span>
-                <strong>#{{ application.id }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Pass Type</span>
-                <strong>{{ application.get_pass_type_display }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Requested Start Date</span>
-                <strong>{{ application.requested_start_date|date:"d M Y"|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Requested End Date</span>
-                <strong>{{ application.requested_end_date|date:"d M Y"|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item detail-item-full">
-                <span class="detail-label">Purpose of Visit / Work</span>
-                <strong>{{ application.purpose|default:"—" }}</strong>
-            </div>
-        </div>
-    </article>
-
-    <!-- Vendor Information -->
-    <article class="content">
-        <div class="section-heading">
-            <div>
-                <h2>Vendor Information</h2>
-                <p>Company associated with this worker.</p>
-            </div>
-        </div>
-
-        <div class="detail-grid">
-            <div class="detail-item">
-                <span class="detail-label">Company Name</span>
-                <strong>{{ vendor.company_name|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Vendor Code</span>
-                <strong>{{ vendor.vendor_code|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Contact Person</span>
-                <strong>{{ vendor.contact_person|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Mobile Number</span>
-                <strong>{{ vendor.mobile|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Registered Email</span>
-                <strong>{{ vendor.user.email|default:"—" }}</strong>
-            </div>
-        </div>
-    </article>
-
-    <!-- Worker Information -->
-    <article class="content">
-        <div class="section-heading">
-            <div>
-                <h2>Worker Information</h2>
-                <p>Personal and employment details submitted by the vendor.</p>
-            </div>
-        </div>
-
-        <div class="detail-grid">
-            <div class="detail-item">
-                <span class="detail-label">Worker Name</span>
-                <strong>{{ worker.full_name|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Worker Code</span>
-                <strong>{{ worker.worker_code|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Date of Birth</span>
-                <strong>{{ worker.date_of_birth|date:"d M Y"|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Gender</span>
-                <strong>{{ worker.get_gender_display|default:worker.gender|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Mobile Number</span>
-                <strong>{{ worker.mobile|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Worker Type</span>
-                <strong>{{ worker.get_worker_type_display|default:worker.worker_type|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Designation</span>
-                <strong>{{ worker.designation|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Joining Date</span>
-                <strong>{{ worker.joining_date|date:"d M Y"|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item detail-item-full">
-                <span class="detail-label">Address</span>
-                <strong>{{ worker.address|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Emergency Contact Name</span>
-                <strong>{{ worker.emergency_contact_name|default:"—" }}</strong>
-            </div>
-
-            <div class="detail-item">
-                <span class="detail-label">Emergency Contact Mobile</span>
-                <strong>{{ worker.emergency_contact_mobile|default:"—" }}</strong>
-            </div>
-        </div>
-    </article>
-
-    <!-- Worker Documents -->
-    <article class="content">
-        <div class="section-heading">
-            <div>
-                <h2>Worker Documents</h2>
-                <p>Documents uploaded by the vendor for verification.</p>
-            </div>
-        </div>
-
-        {% if documents %}
-            <div class="tablewrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Document Type</th>
-                            <th>File Name</th>
-                            <th>Uploaded On</th>
-                            <th>Availability</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {% for document in documents %}
-                            <tr>
-                                <td>{{ document.get_document_type_display }}</td>
-                                <td>{{ document.original_filename|default:"Document" }}</td>
-                                <td>{{ document.uploaded_at|date:"d M Y, h:i A" }}</td>
-                                <td>
-                                    <span class="status-pill status-approved">
-                                        Uploaded
-                                    </span>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <p class="document-note">
-                Document records are displayed here. Secure document viewing
-                and downloading will be connected through an authenticated
-                document-access endpoint.
-            </p>
-        {% else %}
-            <div class="empty-state">
-                <p>No documents have been uploaded for this worker.</p>
-            </div>
-        {% endif %}
-    </article>
-
-    <!-- Review History -->
-    <article class="content">
-        <div class="section-heading">
-            <div>
-                <h2>Application Review History</h2>
-                <p>Previous decisions and remarks recorded for this application.</p>
-            </div>
-        </div>
-
-        {% if review_history %}
-            <div class="tablewrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Decision</th>
-                            <th>Reviewed By</th>
-                            <th>Remarks</th>
-                            <th>Date</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {% for review in review_history %}
-                            <tr>
-                                <td>{{ review.get_decision_display }}</td>
-                                <td>
-                                    {{ review.reviewed_by.full_name|default:review.reviewed_by.email|default:"—" }}
-                                </td>
-                                <td>{{ review.remarks|default:"No remarks" }}</td>
-                                <td>{{ review.created_at|date:"d M Y, h:i A" }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        {% else %}
-            <div class="empty-state">
-                <p>No review history is available yet.</p>
-            </div>
-        {% endif %}
-
-        {% if application.review_remarks %}
-            <div class="review-remarks">
-                <span class="detail-label">Latest Review Remarks</span>
-                <p>{{ application.review_remarks }}</p>
-            </div>
-        {% endif %}
-    </article>
-
-    <!-- Issued Gate Pass -->
-    {% if issued_pass %}
-        <article class="content issued-pass-card">
-            <div class="section-heading">
-                <div>
-                    <h2>Issued Gate Pass</h2>
-                    <p>A gate pass has been generated for this application.</p>
+    <!-- TOP CARD: PHOTO + FULL IDENTITY + PERSONAL DETAILS -->
+    <div class="ef-card">
+        <div class="ef-bar">WORKER PROFILE & IDENTITY DETAILS</div>
+        <div class="ef-body">
+            <div class="ef-profile-layout">
+                <div class="ef-photo-col">
+                    {% if worker.photo %}
+                        <img src="{% url 'employee_worker_photo' application.pk %}" alt="{{ worker.full_name }}" class="ef-worker-photo">
+                    {% else %}
+                        <div class="ef-photo-placeholder">No Photo</div>
+                    {% endif %}
+                    <div class="ef-photo-caption">{{ worker.get_worker_type_display }}</div>
                 </div>
 
-                <span class="status-pill status-approved">
-                    {% if issued_pass.is_active %}Active{% else %}Inactive{% endif %}
-                </span>
+                <div class="ef-grid-4" style="flex:1;">
+                    <div class="ef-field ef-highlight">
+                        <label>Aadhaar Number (Full)</label>
+                        <input type="text" readonly value="{% if aadhaar_number %}{{ aadhaar_number }}{% else %}XXXX-XXXX-{{ worker.aadhaar_last4|default:'----' }}{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Full Name</label>
+                        <input type="text" readonly value="{{ worker.full_name }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Father's Name</label>
+                        <input type="text" readonly value="{{ worker.father_name|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Mobile Number</label>
+                        <input type="text" readonly value="{{ worker.mobile|default:'—' }}">
+                    </div>
+
+                    <div class="ef-field">
+                        <label>Date of Birth</label>
+                        <input type="text" readonly value="{{ worker.date_of_birth|date:'d-m-Y'|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Gender / Blood Group</label>
+                        <input type="text" readonly value="{{ worker.get_gender_display }} / {{ worker.blood_group|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Designation</label>
+                        <input type="text" readonly value="{{ worker.designation_entity.name|default:worker.designation|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Skill Category</label>
+                        <input type="text" readonly value="{{ worker.skill_entity.name|default:worker.skill_category|default:'—' }}">
+                    </div>
+
+                    <div class="ef-field">
+                        <label>Identity Mark</label>
+                        <input type="text" readonly value="{{ worker.identity_mark|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Email</label>
+                        <input type="text" readonly value="{{ worker.email|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Emergency Contact</label>
+                        <input type="text" readonly value="{% if worker.emergency_contact_name %}{{ worker.emergency_contact_name }} ({{ worker.emergency_contact_mobile|default:'—' }}){% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Joining Date</label>
+                        <input type="text" readonly value="{{ worker.joining_date|date:'d-m-Y'|default:'—' }}">
+                    </div>
+
+                    <div class="ef-field ef-span-4">
+                        <label>Residential Address</label>
+                        <input type="text" readonly value="{{ worker.address|default:'—' }}">
+                    </div>
+                </div>
             </div>
+        </div>
+    </div>
 
-            <div class="detail-grid">
-                <div class="detail-item">
-                    <span class="detail-label">Pass Number</span>
-                    <strong>{{ issued_pass.pass_number }}</strong>
+    <!-- MIDDLE CARD: VENDOR, PARTY, TT & GATE PASS REQUEST -->
+    <div class="ef-card">
+        <div class="ef-bar">VENDOR, PARTY, TT & GATE PASS REQUEST</div>
+        <div class="ef-body">
+            <div class="ef-grid-4">
+                <div class="ef-field">
+                    <label>Vendor / Contractor</label>
+                    <input type="text" readonly value="{% if vendor %}{{ vendor.company_name }} ({{ vendor.vendor_code|default:'—' }}){% else %}Admin Managed{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Vendor Contact</label>
+                    <input type="text" readonly value="{% if vendor %}{{ vendor.contact_person }} · {{ vendor.mobile }}{% else %}—{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Party</label>
+                    <input type="text" readonly value="{% if application.assignment and application.assignment.party %}{{ application.assignment.party.name }}{% elif application.assignment and application.assignment.party_name %}{{ application.assignment.party_name }}{% else %}—{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>TT / Truck Number</label>
+                    <input type="text" readonly value="{% if application.assignment and application.assignment.truck %}{{ application.assignment.truck.tt_number }}{% elif application.assignment and application.assignment.truck_number %}{{ application.assignment.truck_number }}{% else %}—{% endif %}">
                 </div>
 
-                <div class="detail-item">
-                    <span class="detail-label">Valid From</span>
-                    <strong>{{ issued_pass.valid_from|date:"d M Y" }}</strong>
+                <div class="ef-field">
+                    <label>Pass Type</label>
+                    <input type="text" readonly value="{{ application.get_pass_type_display }}">
+                </div>
+                <div class="ef-field">
+                    <label>Requested Validity</label>
+                    <input type="text" readonly value="{{ application.requested_start_date|date:'d-m-Y' }} to {{ application.requested_end_date|date:'d-m-Y' }}{% if requested_total_days %} ({{ requested_total_days }}d){% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Submitted At</label>
+                    <input type="text" readonly value="{{ application.submitted_at|date:'d M Y, H:i'|default:'—' }}">
+                </div>
+                <div class="ef-field">
+                    <label>Issued Pass No</label>
+                    <input type="text" readonly value="{% if issued_pass %}{{ issued_pass.pass_number }}{% else %}Not Issued Yet{% endif %}">
                 </div>
 
-                <div class="detail-item">
-                    <span class="detail-label">Valid Until</span>
-                    <strong>{{ issued_pass.valid_until|date:"d M Y" }}</strong>
+                <div class="ef-field ef-span-2">
+                    <label>Purpose of Entry</label>
+                    <input type="text" readonly value="{{ application.purpose|default:'—' }}">
                 </div>
-
-                <div class="detail-item">
-                    <span class="detail-label">Issued On</span>
-                    <strong>{{ issued_pass.issued_at|date:"d M Y, h:i A" }}</strong>
+                <div class="ef-field ef-span-2">
+                    <label>Latest Review Remarks</label>
+                    <input type="text" readonly value="{{ application.review_remarks|default:'—' }}">
                 </div>
             </div>
-            {% if issued_pass.is_active %}
-                <div style="margin-top: 20px;">
-                    <a
-                        href="{% url 'gate_pass_pdf' issued_pass.id %}"
-                        class="btn"
-                        style="
-                            display: inline-block;
-                            background: #07539b;
-                            color: #ffffff;
-                            padding: 12px 20px;
-                            border-radius: 8px;
-                            text-decoration: none;
-                            font-weight: 700;
-                        "
-                    >
-                        Download Worker Safe Pass PDF
-                    </a>
-                </div>
-            {% endif %}
-        </article>
-    {% endif %}
+        </div>
+    </div>
 
-    <!-- IOCL EMPLOYEE REVIEW PANEL -->
-
-    {% if application.status == 'PENDING' %}
-
-        <article class="review-panel">
-
-            <h2>Application Review & Decision</h2>
-
-            <p class="review-description">
-                Review the worker information and uploaded documents before
-                making your decision.
-            </p>
-
-            <form
-                method="POST"
-                action="{% url 'employee_review_application' application.id %}"
-                id="employeeReviewForm"
-            >
-
+    <!-- OFFICER DECISION BAR -->
+    {% if application.status == 'PENDING' or application.status == 'RETURNED' %}
+    <div class="ef-card no-print">
+        <div class="ef-bar" style="background:#07539b;">OFFICER DECISION (APPROVE / RETURN / REJECT)</div>
+        <div class="ef-body">
+            <form method="post" action="{% url 'employee_review_application' application.pk %}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 {% csrf_token %}
-
-                <label for="reviewRemarks">
-                    Review Remarks
-                </label>
-
-                <textarea
-                    name="remarks"
-                    id="reviewRemarks"
-                    placeholder="Enter your observations, verification details or reason for rejection/correction..."
-                ></textarea>
-
-                <div class="review-actions">
-
-                    <!-- APPROVE -->
-                    <button
-                        type="submit"
-                        name="decision"
-                        value="APPROVED"
-                        class="review-btn review-approve"
-                        onclick="return confirmApproval();"
-                    >
-                        ✓ Approve & Issue Pass
-                    </button>
-
-                    <!-- RETURN -->
-                    <button
-                        type="submit"
-                        name="decision"
-                        value="RETURNED"
-                        class="review-btn review-return"
-                        onclick="return validateRemarks('return');"
-                    >
-                        ↩ Return for Correction
-                    </button>
-
-                    <!-- REJECT -->
-                    <button
-                        type="submit"
-                        name="decision"
-                        value="REJECTED"
-                        class="review-btn review-reject"
-                        onclick="return validateRemarks('reject');"
-                    >
-                        ✕ Reject Application
-                    </button>
-
-                </div>
-
+                <input type="text"
+                       name="remarks"
+                       placeholder="Enter approval remarks or reason (required for Return / Reject)"
+                       style="flex:1;min-width:240px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:5px;font-size:12.5px;background:#fff;">
+                <button type="submit" name="decision" value="APPROVED" class="btn-primary" style="background:#15966a;padding:8px 16px;font-size:12px;">
+                    ✔ Approve & Issue Pass
+                </button>
+                <button type="submit" name="decision" value="RETURNED" class="btn-primary" style="background:#d97706;padding:8px 14px;font-size:12px;">
+                    ↩ Return for Correction
+                </button>
+                <button type="submit" name="decision" value="REJECTED" class="btn-primary" style="background:#dc2626;padding:8px 14px;font-size:12px;">
+                    ✖ Reject
+                </button>
             </form>
-
-        </article>
-
-    {% elif application.status == 'APPROVED' %}
-
-        <article class="review-panel">
-            <h2>Application Approved</h2>
-
-            <div class="review-closed">
-                This application has been approved. A gate pass has been issued.
-                Review actions are no longer available.
-            </div>
-        </article>
-
-    {% elif application.status == 'REJECTED' %}
-
-        <article class="review-panel">
-            <h2>Application Rejected</h2>
-
-            <div class="review-closed">
-                This application has been rejected. No further review actions are available.
-            </div>
-        </article>
-
-    {% elif application.status == 'RETURNED' %}
-
-        <article class="review-panel">
-            <h2>Application Returned</h2>
-
-            <div class="review-closed">
-                This application has been returned to the vendor for correction.
-            </div>
-        </article>
-
+        </div>
+    </div>
     {% endif %}
 
+    <!-- BOTTOM 2-COLUMN ROW: DOCUMENTS + REVIEW HISTORY -->
+    <div class="ef-bottom-split">
+        <div class="ef-card" style="margin-bottom:0;">
+            <div class="ef-bar">UPLOADED DOCUMENTS ({{ documents|length }})</div>
+            <div class="ef-body">
+                {% if documents %}
+                <div class="ef-doc-list">
+                    {% for doc in documents %}
+                    <div class="ef-doc-item">
+                        <div>
+                            <div class="ef-doc-type">{{ doc.get_document_type_display }}</div>
+                            <div class="ef-doc-meta">{{ doc.original_filename|default:"Uploaded file" }} · {{ doc.uploaded_at|date:"d M Y" }}</div>
+                        </div>
+                        <a href="{% url 'employee_worker_document_download' application.pk doc.pk %}" target="_blank" class="ef-doc-btn">View / Download</a>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                    <div class="ef-empty-inline">No documents uploaded for this worker.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="ef-card" style="margin-bottom:0;">
+            <div class="ef-bar">REVIEW HISTORY</div>
+            <div class="ef-body" style="padding:0;">
+                <div class="table-scroll">
+                    <table class="data-table ef-compact-table">
+                        <thead>
+                            <tr>
+                                <th>Decision</th>
+                                <th>Reviewed By</th>
+                                <th>Status Change</th>
+                                <th>Remarks</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in review_history %}
+                            <tr>
+                                <td><b>{{ r.get_decision_display }}</b></td>
+                                <td>{{ r.reviewed_by.full_name }}</td>
+                                <td>{{ r.previous_status }} → {{ r.new_status }}</td>
+                                <td>{{ r.remarks|default:"—" }}</td>
+                                <td>{{ r.created_at|date:"d M Y, H:i" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5" class="ef-empty-inline">No review history yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
 
-<script>
-    function validateRemarks(action) {
-        const remarks = document.getElementById("reviewRemarks");
+<style>
+.compact-app-page { max-width: 1320px; }
+.app-status-badge {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+.st-pending  { background: #fff5e8; color: #d97706; border: 1px solid #fcd34d; }
+.st-approved { background: #ecfdf5; color: #15803d; border: 1px solid #86efac; }
+.st-rejected { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+.st-returned { background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; }
 
-        if (!remarks || !remarks.value.trim()) {
-            alert(
-                action === "reject"
-                    ? "Please enter the reason for rejecting this application."
-                    : "Please enter the corrections required from the vendor."
-            );
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 7px 12px;
+    text-transform: uppercase;
+}
+.ef-body { padding: 10px 12px; }
 
-            if (remarks) {
-                remarks.focus();
-            }
+.ef-profile-layout { display: flex; gap: 12px; align-items: stretch; }
+.ef-photo-col {
+    flex: 0 0 132px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px;
+    gap: 6px;
+}
+.ef-worker-photo {
+    width: 114px;
+    height: 138px;
+    object-fit: cover;
+    border-radius: 5px;
+    border: 1px solid #cbd5e1;
+}
+.ef-photo-placeholder {
+    width: 114px;
+    height: 138px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 5px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+}
+.ef-photo-caption { font-size: 11px; font-weight: 800; color: #07539b; text-align: center; }
 
-            return false;
-        }
+.ef-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ef-span-2 { grid-column: span 2; }
+.ef-span-4 { grid-column: span 4; }
+.ef-field {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    padding: 4px 9px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.ef-highlight { border-color: #16a34a; background: #f0fdf4; }
+.ef-field label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    margin: 0;
+}
+.ef-field input {
+    width: 100%;
+    border: none !important;
+    background: transparent !important;
+    padding: 1px 0 !important;
+    margin: 0 !important;
+    font-size: 12.5px !important;
+    font-weight: 700;
+    color: #0f172a;
+    outline: none !important;
+    box-shadow: none !important;
+}
 
-        return confirm(
-            action === "reject"
-                ? "Are you sure you want to reject this application?"
-                : "Return this application to the vendor for correction?"
-        );
-    }
+.ef-bottom-split { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; }
+.ef-doc-list { display: flex; flex-direction: column; gap: 6px; }
+.ef-doc-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    padding: 7px 10px;
+}
+.ef-doc-type { font-size: 12px; font-weight: 800; color: #0f172a; }
+.ef-doc-meta { font-size: 11px; color: #64748b; }
+.ef-doc-btn {
+    padding: 5px 10px;
+    background: #07539b;
+    color: #fff !important;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.ef-doc-btn:hover { background: #ed7d22; }
+.ef-compact-table th, .ef-compact-table td { padding: 7px 10px !important; font-size: 11.5px !important; }
+.ef-empty-inline { padding: 14px; text-align: center; color: #64748b; font-size: 12px; }
 
-    function confirmApproval() {
-        return confirm(
-            "Are you sure you want to approve this application and issue the gate pass?"
-        );
-    }
-</script>
-
+@media (max-width: 1024px) {
+    .ef-profile-layout { flex-direction: column; }
+    .ef-photo-col { flex: none; flex-direction: row; }
+    .ef-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ef-span-4 { grid-column: span 2; }
+    .ef-bottom-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+    .ef-grid-4 { grid-template-columns: 1fr; }
+    .ef-span-2, .ef-span-4 { grid-column: span 1; }
+}
+</style>
 {% endblock %}

@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+{% block title %}Blacklist | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">BLACKLIST / SUSPEND</span>
+            <h1 style="margin:2px 0;">Blacklist</h1>
+        </div>
+    </div>
+
+    <!-- ADD BLACKLIST CARD -->
+    <div class="ef-card">
+        <div class="ef-bar">ADD BLACKLIST</div>
+        <div class="ef-body">
+            <form method="post" action="{% url 'restriction_create' restriction_type='blacklist' %}" class="bl-add-form">
+                {% csrf_token %}
+                <input type="hidden" name="target_type" value="WORKER">
+                <input type="hidden" name="reason" value="Blacklisted directly by Admin.">
+                <input type="hidden" name="effective_date" value="{% now 'Y-m-d' %}">
+
+                <div class="bl-add-row">
+                    <div class="bl-select-wrap">
+                        <label for="blIdSelect">ID Number</label>
+                        <select id="blIdSelect" name="worker_id" class="bl-select" required>
+                            <option value="">SELECT</option>
+                            {% for w in all_workers %}
+                                <option value="{{ w.pk }}">
+                                    XXXX-XXXX-{{ w.aadhaar_last4|default:"----" }} — {{ w.full_name }} ({{ w.get_worker_type_display }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <input type="text"
+                               id="blIdManual"
+                               name="aadhaar_manual"
+                               inputmode="numeric"
+                               maxlength="12"
+                               placeholder="Or type 12-digit ID number directly"
+                               class="bl-manual-input">
+                    </div>
+
+                    <button type="submit" class="bl-submit-btn">
+                        ＋ BLACKLIST
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- BLACKLIST LIST CARD -->
+    <div class="ef-card">
+        <div class="ef-bar">LIST</div>
+        <div class="ef-body">
+            <form method="get" class="bl-search-row" style="margin-bottom:12px;">
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       placeholder="ID Number Search"
+                       class="bl-search-input">
+                <button type="submit" class="bl-search-btn">🔍 Search</button>
+                {% if q %}
+                    <a href="{% url 'restriction_list' restriction_type='blacklist' %}" class="btn-light">Clear</a>
+                {% endif %}
+            </form>
+
+            <div class="table-scroll">
+                <table class="data-table bl-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Action</th>
+                            <th>Photo</th>
+                            <th>Type</th>
+                            <th>Blacklist ID Number</th>
+                            <th>Location Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in records %}
+                        <tr>
+                            <td><b>{{ forloop.counter }}</b></td>
+                            <td>
+                                <form method="post"
+                                      action="{% url 'restriction_toggle' restriction_type='blacklist' record_id=r.pk %}"
+                                      style="display:inline;"
+                                      onsubmit="return confirm('{% if r.is_active %}Revert blacklist for this record?{% else %}Blacklist this record again?{% endif %}');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="{% if r.is_active %}bl-revert-btn{% else %}bl-reblacklist-btn{% endif %}">
+                                        {% if r.is_active %}Revert{% else %}Blacklist{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                            <td>
+                                {% if r.worker and r.worker.photo %}
+                                    <img src="{% url 'admin_worker_photo' r.worker.pk %}" alt="{{ r.worker.full_name }}" class="bl-avatar">
+                                {% else %}
+                                    <div class="bl-avatar-empty">
+                                        {% if r.worker %}{{ r.worker.full_name|first|upper }}{% elif r.party %}{{ r.party.name|first|upper }}{% else %}T{% endif %}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if r.worker %}
+                                    {{ r.worker.get_worker_type_display|upper }}
+                                {% else %}
+                                    {{ r.get_target_type_display|upper }}
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if r.worker %}
+                                    XXXX-XXXX-{{ r.worker.aadhaar_last4|default:"----" }}
+                                    <small style="display:block;color:#64748b;">{{ r.worker.full_name }}</small>
+                                {% elif r.party %}
+                                    {{ r.party.sap_code|default:r.party.name }}
+                                {% elif r.truck %}
+                                    {{ r.truck.tt_number }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>
+                                {{ r.location_name|default:"Indane LPG Bottling Plant, Karnal" }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="empty-state">No blacklisted records found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+.compact-pass-page { max-width: 1340px; }
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-body { padding: 14px; }
+
+.bl-add-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.bl-select-wrap {
+    flex: 1;
+    min-width: 280px;
+    max-width: 560px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.bl-select-wrap label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    margin: 0;
+}
+.bl-select, .bl-manual-input {
+    height: 38px;
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #0f172a;
+}
+.bl-submit-btn {
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid #e11d48;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #e11d48;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    letter-spacing: .03em;
+}
+.bl-submit-btn:hover { background: #e11d48; color: #ffffff; }
+
+.bl-search-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.bl-search-input {
+    flex: 1;
+    min-width: 240px;
+    height: 38px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
+    font-size: 13px;
+}
+.bl-search-btn {
+    height: 38px;
+    padding: 0 16px;
+    border: 1px solid #0284c7;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #0284c7;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.bl-search-btn:hover { background: #0284c7; color: #ffffff; }
+
+.bl-table th, .bl-table td {
+    padding: 9px 12px !important;
+    font-size: 12.5px !important;
+    vertical-align: middle;
+}
+.bl-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid #cbd5e1;
+}
+.bl-avatar-empty {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #07539b;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.bl-revert-btn {
+    padding: 4px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.bl-revert-btn:hover { border-color: #e11d48; color: #e11d48; }
+
+.bl-reblacklist-btn {
+    padding: 4px 10px;
+    border: 1px solid #e11d48;
+    border-radius: 4px;
+    background: #fff5f5;
+    color: #e11d48;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.bl-reblacklist-btn:hover {
+    background: #e11d48;
+    color: #ffffff;
+}
+
+</style>
+{% endblock %}

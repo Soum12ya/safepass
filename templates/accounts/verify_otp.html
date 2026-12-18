@@ -1,14 +1,16 @@
 
 {% extends 'base.html' %}
 {% load static %}
+
 {% block title %}Verify OTP | IOCL Karnal{% endblock %}
 
 {% block content %}
 
-<section class="simple">
+<section class="simple" aria-labelledby="verification-title">
 
     <div class="simple-card">
 
+        <!-- IndianOil Branding -->
         <div class="auth-brand-logo">
             <img
                 src="{% static 'images/indianoil_logo.jpg' %}"
@@ -18,21 +20,21 @@
 
         <span class="orange">EMAIL VERIFICATION</span>
 
-        <h1>Verify your email</h1>
+        <h1 id="verification-title">Verify your email</h1>
 
         <p>
             Enter the six-digit OTP sent to your registered email address.
-            The verification code is valid for 10 minutes.
+            Your verification code is valid for 10 minutes.
         </p>
 
-
+        <!-- Form-level Errors -->
         {% if form.non_field_errors %}
-            <div class="errors">
+            <div class="errors" role="alert">
                 {{ form.non_field_errors }}
             </div>
         {% endif %}
 
-
+        <!-- OTP Verification Form -->
         <form method="post" class="auth-form">
 
             {% csrf_token %}
@@ -46,19 +48,21 @@
                 {{ form.otp }}
 
                 {% for error in form.otp.errors %}
-                    <small class="field-error">{{ error }}</small>
+                    <small class="field-error" role="alert">
+                        {{ error }}
+                    </small>
                 {% endfor %}
 
             </div>
 
             <button class="primary" type="submit">
                 Verify OTP
-                <span>→</span>
+                <span aria-hidden="true">→</span>
             </button>
 
         </form>
 
-
+        <!-- Request New OTP -->
         <div class="bottom">
             <a href="{% url 'forgot_password' %}">
                 Request a new OTP

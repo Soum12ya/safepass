@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+{% block title %}TT Master | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">MASTER / TT / LIST</span>
+            <h1 style="margin:2px 0;">TT Master</h1>
+        </div>
+    </div>
+
+    <!-- TRUCK SEARCH CARD -->
+    <div class="ef-card">
+        <div class="ef-bar">TRUCK SEARCH</div>
+        <div class="ef-body">
+            <form method="get" class="tt-search-form">
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       placeholder="SAP Code, TT Number, Party Name"
+                       class="tt-search-input">
+                <button type="submit" class="tt-search-btn">
+                    🔍 Search
+                </button>
+                {% if q %}
+                    <a class="btn-light tt-clear-btn" href="{% url 'tt_list' %}">Clear</a>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <!-- TRUCK LIST CARD -->
+    <div class="ef-card">
+        <div class="ef-bar ef-bar-split">
+            <span>LIST</span>
+            <span class="ef-count-pill">{{ trucks|length }} Record{{ trucks|length|pluralize }}</span>
+        </div>
+        <div class="ef-body" style="padding:0;">
+            <div class="table-scroll">
+                <table class="data-table ef-master-table tt-aligned-table">
+                    <thead>
+                        <tr>
+                            <th class="col-num">#</th>
+                            <th class="col-party">PARTY</th>
+                            <th class="col-tt">TT NUMBER</th>
+                            <th class="col-gc">GREEN CARD</th>
+                            <th class="col-status">STATUS</th>
+                            <th class="col-action">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in trucks %}
+                        <tr>
+                            <td class="col-num"><b>{{ forloop.counter }}</b></td>
+                            <td class="col-party">
+                                <a href="{% url 'party_detail' t.party.pk %}" class="tt-link">
+                                    {{ t.party.sap_code|default:t.party.name }}
+                                </a>
+                            </td>
+                            <td class="col-tt">
+                                <span class="tt-code">{{ t.tt_number|upper }}</span>
+                            </td>
+                            <td class="col-gc">{{ t.green_card_status|default:"—" }}</td>
+                            <td class="col-status">
+                                {% if t.is_active %}
+                                    <span class="pill-green">Active</span>
+                                {% else %}
+                                    <span class="pill-red">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="col-action">
+                                <div class="tt-action-group">
+                                    <a href="{% url 'tt_edit' t.pk %}" class="tt-act-link">Edit</a>
+                                    <form method="post" action="{% url 'tt_toggle' t.pk %}" class="tt-inline-form">
+                                        {% csrf_token %}
+                                        <button type="submit" class="tt-act-btn {% if t.is_active %}is-deact{% else %}is-act{% endif %}">
+                                            {% if t.is_active %}Deactivate{% else %}Activate{% endif %}
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="empty-state">No TT / truck records found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+.compact-pass-page { max-width: 1280px; }
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-bar-split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.ef-count-pill {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    padding: 2px 9px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.ef-body { padding: 12px 14px; }
+
+.tt-search-form {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.tt-search-input {
+    flex: 1;
+    min-width: 240px;
+    height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #0f172a;
+}
+.tt-search-btn {
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid #0284c7;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #0284c7;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.tt-search-btn:hover {
+    background: #0284c7;
+    color: #ffffff;
+}
+.tt-clear-btn {
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.tt-aligned-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+}
+.tt-aligned-table th,
+.tt-aligned-table td {
+    padding: 11px 14px !important;
+    font-size: 12.5px !important;
+    vertical-align: middle !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tt-aligned-table .col-num { width: 56px; text-align: left; }
+.tt-aligned-table .col-party { width: 20%; text-align: left; }
+.tt-aligned-table .col-tt { width: 24%; text-align: left; }
+.tt-aligned-table .col-gc { width: 16%; text-align: left; }
+.tt-aligned-table .col-status { width: 14%; text-align: left; }
+.tt-aligned-table th.col-action,
+.tt-aligned-table td.col-action {
+    width: 180px;
+    text-align: right !important;
+}
+
+.tt-link {
+    color: #0284c7;
+    font-weight: 700;
+    text-decoration: none;
+}
+.tt-link:hover { text-decoration: underline; }
+.tt-code {
+    color: #0f294a;
+    font-weight: 700;
+}
+
+.tt-action-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+.tt-inline-form {
+    display: inline;
+    margin: 0;
+}
+.tt-act-link {
+    color: #0284c7;
+    font-weight: 700;
+    font-size: 12.5px;
+    text-decoration: none;
+}
+.tt-act-link:hover { text-decoration: underline; }
+.tt-act-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.tt-act-btn.is-deact { color: #0284c7; }
+.tt-act-btn.is-act { color: #16a34a; }
+.tt-act-btn:hover { text-decoration: underline; }
+
+.pill-green {
+    background: #16a34a;
+    color: #ffffff;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-block;
+}
+.pill-red {
+    background: #dc2626;
+    color: #ffffff;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-block;
+}
+</style>
+{% endblock %}

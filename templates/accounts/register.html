@@ -1,344 +1,454 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Vendor Registration | IOCL Karnal{% endblock %}
-
+{% block title %}Register Company / Party | E-SafePass{% endblock %}
 {% block content %}
-
-
-<style>
-/* Vendor registration document-camera controls */
-.vendor-document-camera .camera-actions {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    flex-wrap: nowrap;
-    margin-top: 10px;
-}
-
-.vendor-document-camera .camera-actions button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: auto !important;
-    min-width: 0;
-    min-height: 42px;
-    flex: 0 0 auto;
-    margin: 0 !important;
-    padding: 9px 16px;
-    border-radius: 9px;
-    font-size: 14px;
-    line-height: 1.2;
-    white-space: nowrap;
-}
-
-.vendor-document-camera .camera-actions #startVendorDocumentCamera {
-    min-width: 132px;
-}
-
-.vendor-document-camera .camera-actions #captureVendorDocument,
-.vendor-document-camera .camera-actions #stopVendorDocumentCamera {
-    min-width: 145px;
-}
-
-.vendor-document-camera .camera-actions button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-.vendor-document-camera video {
-    display: block;
-    width: 100%;
-    max-width: 640px;
-    max-height: 480px;
-    object-fit: contain;
-    background: #111;
-    border-radius: 10px;
-    margin-top: 12px;
-}
-
-@media (max-width: 520px) {
-    .vendor-document-camera .camera-actions {
-        gap: 6px;
-    }
-
-    .vendor-document-camera .camera-actions button {
-        padding: 9px 10px;
-        font-size: 12px;
-    }
-
-    .vendor-document-camera .camera-actions #startVendorDocumentCamera,
-    .vendor-document-camera .camera-actions #captureVendorDocument,
-    .vendor-document-camera .camera-actions #stopVendorDocumentCamera {
-        min-width: 0;
-    }
-}
-</style>
-
-
-<section class="wide">
-
-    <div class="wide-header">
-        <span class="orange">VENDOR ONBOARDING</span>
-        <h1>Register your company</h1>
-        <p>
-            Create your vendor account to access the IOCL Karnal
-            Gate Pass Management Portal.
-        </p>
+<section class="portal-page reg-wide-page">
+    <div class="reg-top-header">
+        <div>
+            <span class="reg-eyebrow">VENDOR / PARTY ONBOARDING</span>
+            <h1 class="reg-title">Register Company / Party</h1>
+        </div>
+        <a class="reg-back-btn" href="{% url 'login' %}">← Back to Login</a>
     </div>
 
-    <div class="wide-card">
+    <form method="post" enctype="multipart/form-data" id="partyRegisterForm" class="reg-form-wrap">
+        {% csrf_token %}
 
-        {% if form.non_field_errors %}
-            <div class="errors">{{ form.non_field_errors }}</div>
-        {% endif %}
+        <!-- CARD 1: COMPANY & PARTY DETAILS -->
+        <div class="ef-card">
+            <div class="ef-bar ef-bar-split">
+                <span>COMPANY & PARTY DETAILS</span>
+                <span class="ef-bar-tag">REQUIRED FIELDS MARKED *</span>
+            </div>
+            <div class="ef-body">
+                {% if form.non_field_errors %}
+                    <div class="form-errors" style="margin-bottom:12px;">{{ form.non_field_errors }}</div>
+                {% endif %}
 
-        <form method="post"
-              enctype="multipart/form-data"
-              class="registration-form"
-              id="vendorRegistrationForm">
-
-            {% csrf_token %}
-
-            <div class="grid">
-
-                {% for field in form %}
-                    <div class="field
-                        {% if field.name == 'address' or field.name == 'operations_description' or field.name == 'supporting_documents' %}
-                            full
+                <div class="ef-grid-2">
+                    <div class="ef-field">
+                        <label for="id_category_type">Category Type <span class="req">*</span></label>
+                        {% if form.category_type %}
+                            {{ form.category_type }}
+                        {% else %}
+                            <select id="id_category_type" name="category_type" required>
+                                <option value="">---------</option>
+                                <option value="CONTRACTOR">Contractor</option>
+                                <option value="TRANSPORTER">Transporter</option>
+                                <option value="SUPPLIER">Supplier</option>
+                                <option value="OTHER">Other</option>
+                            </select>
                         {% endif %}
-                    ">
-
-                        <label for="{{ field.id_for_label }}">
-                            {{ field.label }}
-                            {% if field.field.required %}
-                                <span class="required">*</span>
-                            {% endif %}
-                        </label>
-
-                        {{ field }}
-
-                        {% if field.name == 'supporting_documents' %}
-                            <div class="vendor-document-camera">
-                                <div class="camera-actions">
-                                    <button type="button" class="primary" id="startVendorDocumentCamera">
-                                        Open Camera
-                                    </button>
-                                    <button type="button" class="secondary" id="captureVendorDocument" disabled>
-                                        Capture Document
-                                    </button>
-                                    <button type="button" class="secondary" id="stopVendorDocumentCamera" disabled>
-                                        Close Camera
-                                    </button>
-                                </div>
-
-                                <div id="vendorDocumentCameraStatus" class="field-help" aria-live="polite">
-                                    Camera is not active.
-                                </div>
-
-                                <video id="vendorDocumentCamera"
-                                       autoplay
-                                       playsinline
-                                       style="display:none;width:100%;max-width:640px;border-radius:12px;margin-top:12px;background:#111;">
-                                </video>
-
-                                <canvas id="vendorDocumentCanvas" hidden></canvas>
-
-                                <div id="vendorDocumentPreviews"
-                                     class="vendor-document-previews"
-                                     style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
-                                </div>
-
-                                <small class="field-help">
-                                    Select files above or open the camera to capture multiple document pages.
-                                    Captured images will be attached to the same upload field.
-                                </small>
-                            </div>
-                        {% endif %}
-
-                        {% if field.help_text %}
-                            <small class="field-help">{{ field.help_text }}</small>
-                        {% endif %}
-
-                        {% for error in field.errors %}
-                            <small class="field-error">{{ error }}</small>
-                        {% endfor %}
-
-
+                        <small class="ef-hint-req">Required</small>
                     </div>
-                {% endfor %}
 
+                    <div class="ef-field">
+                        <label for="id_sap_code">SAP Code</label>
+                        {% if form.sap_code %}
+                            {{ form.sap_code }}
+                        {% else %}
+                            <input type="text" id="id_sap_code" name="sap_code" placeholder="Enter SAP code">
+                        {% endif %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_company_name">Company / Party Name <span class="req">*</span></label>
+                        {% if form.company_name %}
+                            {{ form.company_name }}
+                        {% else %}
+                            <input type="text" id="id_company_name" name="company_name" placeholder="Enter company / party / contractor name" required>
+                        {% endif %}
+                        <small class="ef-hint-req">Required</small>
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_full_name">Authorised Contact Person <span class="req">*</span></label>
+                        {% if form.full_name %}
+                            {{ form.full_name }}
+                        {% else %}
+                            <input type="text" id="id_full_name" name="full_name" placeholder="Enter contact person name" required>
+                        {% endif %}
+                        <small class="ef-hint-req">Required</small>
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_email">Email <span class="req">*</span></label>
+                        {% if form.email %}
+                            {{ form.email }}
+                        {% else %}
+                            <input type="email" id="id_email" name="email" placeholder="Enter business email" required>
+                        {% endif %}
+                        <small class="ef-hint-req">Required</small>
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_mobile">Phone / Mobile <span class="req">*</span></label>
+                        {% if form.mobile %}
+                            {{ form.mobile }}
+                        {% else %}
+                            <input type="text" id="id_mobile" name="mobile" placeholder="Contact number" required>
+                        {% endif %}
+                        <small class="ef-hint-req">Required</small>
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_party_type">Party Type <span class="req">*</span></label>
+                        {% if form.party_type %}
+                            {{ form.party_type }}
+                        {% else %}
+                            <select id="id_party_type" name="party_type" required>
+                                <option value="CONTRACTOR" selected>Contractor</option>
+                                <option value="VENDOR">Vendor</option>
+                                <option value="TRANSPORTER">Transporter</option>
+                            </select>
+                        {% endif %}
+                        <small class="ef-hint-req">Required</small>
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_company_type">Business Constitution <span class="req">*</span></label>
+                        {% if form.company_type %}
+                            {{ form.company_type }}
+                        {% else %}
+                            <select id="id_company_type" name="company_type" required>
+                                <option value="PROPRIETORSHIP" selected>Proprietorship</option>
+                                <option value="PARTNERSHIP">Partnership</option>
+                                <option value="PVT_LTD">Private Limited</option>
+                                <option value="LLP">LLP</option>
+                            </select>
+                        {% endif %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_gst_number">GST Number</label>
+                        {% if form.gst_number %}
+                            {{ form.gst_number }}
+                        {% else %}
+                            <input type="text" id="id_gst_number" name="gst_number" placeholder="GST number (if applicable)">
+                        {% endif %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_pan_number">PAN Number</label>
+                        {% if form.pan_number %}
+                            {{ form.pan_number }}
+                        {% else %}
+                            <input type="text" id="id_pan_number" name="pan_number" placeholder="PAN number (if applicable)">
+                        {% endif %}
+                    </div>
+
+                    <div class="ef-field ef-span-2">
+                        <label for="id_aadhaar_number">12-Digit ID Number <span class="req">*</span></label>
+                        {% if form.aadhaar_number %}
+                            {{ form.aadhaar_number }}
+                        {% else %}
+                            <input type="text" id="id_aadhaar_number" name="aadhaar_number" inputmode="numeric" maxlength="12" placeholder="Enter 12-digit ID number" required>
+                        {% endif %}
+                        <small class="ef-hint-muted">Mandatory. Visible only to authorised Admin users.</small>
+                    </div>
+
+                    <div class="ef-field ef-span-2">
+                        <label for="id_address">Address <span class="req">*</span></label>
+                        {% if form.address %}
+                            {{ form.address }}
+                        {% else %}
+                            <textarea id="id_address" name="address" rows="3" placeholder="Enter registered / party address" required></textarea>
+                        {% endif %}
+                    </div>
+                </div>
             </div>
+        </div>
 
-            <div class="notice">
-                <strong>Important information</strong>
-                <p>
-                    Your unique vendor code will be generated after successful
-                    registration. Your vendor profile will remain Pending until
-                    verified by the IOCL Admin.
-                </p>
-                <p>
-                    Supporting documents must be genuine and legible.
-                    Accepted formats: PDF, JPG, JPEG and PNG. Maximum 5 MB per file
-                    and 10 files per registration.
-                </p>
+        <!-- CARD 2: ACCOUNT PASSWORD & SUPPORTING DOCUMENT -->
+        <div class="ef-card">
+            <div class="ef-bar">ACCOUNT PASSWORD & SUPPORTING DOCUMENT</div>
+            <div class="ef-body">
+                <div class="ef-grid-2">
+                    <div class="ef-field">
+                        <label for="id_password">Password <span class="req">*</span></label>
+                        {% if form.password1 %}
+                            {{ form.password1 }}
+                        {% elif form.password %}
+                            {{ form.password }}
+                        {% else %}
+                            <input type="password" id="id_password" name="password" placeholder="Create password" required>
+                        {% endif %}
+                        <small class="ef-hint-req">Required</small>
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_confirm_password">Confirm Password <span class="req">*</span></label>
+                        {% if form.password2 %}
+                            {{ form.password2 }}
+                        {% elif form.confirm_password %}
+                            {{ form.confirm_password }}
+                        {% else %}
+                            <input type="password" id="id_confirm_password" name="confirm_password" placeholder="Re-enter password" required>
+                        {% endif %}
+                        <small class="ef-hint-req">Required</small>
+                    </div>
+
+                    <div class="ef-field ef-span-2">
+                        <label for="id_supporting_document">Supporting Document <span class="req">*</span></label>
+                        {% if form.supporting_document %}
+                            {{ form.supporting_document }}
+                        {% elif form.document %}
+                            {{ form.document }}
+                        {% else %}
+                            <input type="file" id="id_supporting_document" name="supporting_document" accept=".pdf,.jpg,.jpeg,.png" required>
+                        {% endif %}
+                        <small class="ef-hint-muted">Upload registration / authorisation certificate or supporting document (PDF, JPG, PNG).</small>
+                    </div>
+
+                    <div class="ef-active-pill">
+                        <label class="ef-check-label">
+                            {% if form.is_active %}
+                                {{ form.is_active }}
+                            {% else %}
+                                <input type="checkbox" name="is_active" checked>
+                            {% endif %}
+                            <span>Is active</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="ef-actions-bar">
+                    <button type="submit" class="ef-create-btn">Create</button>
+                    <a href="{% url 'login' %}" class="ef-cancel-btn">Cancel</a>
+                </div>
             </div>
-
-            <div class="actions">
-                <a class="secondary" href="{% url 'login' %}">
-                    Back to login
-                </a>
-
-                <button class="primary" type="submit">
-                    Create vendor account
-                    <span>→</span>
-                </button>
-            </div>
-
-        </form>
-    </div>
+        </div>
+    </form>
 </section>
 
+<style>
+.reg-wide-page,
+.reg-wide-page .ef-card,
+.reg-wide-page .ef-body,
+.reg-wide-page .ef-grid-2,
+.reg-wide-page .ef-field {
+    max-width: none !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+.reg-wide-page {
+    max-width: 1280px !important;
+    margin: 0 auto !important;
+    padding: 16px 24px 32px !important;
+}
+.reg-top-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.reg-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    color: #f28c28;
+    text-transform: uppercase;
+}
+.reg-title {
+    margin: 2px 0 0 !important;
+    font-size: 28px !important;
+    font-weight: 800 !important;
+    color: #0f294a !important;
+}
+.reg-back-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 14px;
+    background: #ffffff;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none !important;
+}
+.reg-back-btn:hover { background: #f8fafc; }
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const input = document.getElementById("id_supporting_documents");
-    const video = document.getElementById("vendorDocumentCamera");
-    const canvas = document.getElementById("vendorDocumentCanvas");
-    const status = document.getElementById("vendorDocumentCameraStatus");
-    const previewContainer = document.getElementById("vendorDocumentPreviews");
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 10px 16px;
+    text-transform: uppercase;
+}
+.ef-bar-split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.ef-bar-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.95;
+}
+.ef-body { padding: 14px 16px; }
 
-    const openButton = document.getElementById("startVendorDocumentCamera");
-    const captureButton = document.getElementById("captureVendorDocument");
-    const closeButton = document.getElementById("stopVendorDocumentCamera");
+.ef-grid-2 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px 14px !important;
+}
+.ef-span-2 { grid-column: 1 / -1 !important; }
 
-    if (!input || !video || !canvas || !openButton || !captureButton || !closeButton) {
-        return;
-    }
+.ef-field {
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px 12px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.ef-field label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0;
+}
+.ef-field .req { color: #dc2626; }
+.ef-field input,
+.ef-field select,
+.ef-field textarea {
+    width: 100% !important;
+    max-width: none !important;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 2px 0 !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    font-weight: 500;
+    color: #0f172a;
+    box-shadow: none !important;
+}
+.ef-field textarea {
+    min-height: 72px !important;
+    resize: vertical;
+}
+.ef-field input[type="file"] {
+    font-size: 12px !important;
+    padding-top: 4px !important;
+}
+.ef-hint-req {
+    font-size: 11px;
+    font-weight: 700;
+    color: #0284c7;
+}
+.ef-hint-muted {
+    font-size: 11px;
+    color: #64748b;
+}
 
-    let cameraStream = null;
-    let capturedFiles = [];
+.ef-check-field {
+    width: auto !important;
+    max-width: fit-content !important;
+    justify-content: center;
+    padding: 6px 12px !important;
+    display: inline-flex !important;
+    align-items: center;
+}
+.ef-check-label {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ef-check-label input[type="checkbox"] {
+    width: 15px !important;
+    height: 15px !important;
+    max-width: 15px !important;
+    flex: 0 0 15px !important;
+    accent-color: #0284c7;
+}
 
-    function refreshInputFiles() {
-        const transfer = new DataTransfer();
+.ef-actions-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #d8dee6;
+}
+.ef-create-btn {
+    background: #f28c28;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.ef-create-btn:hover { background: #e07814; }
+.ef-cancel-btn {
+    background: #ffffff;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.ef-cancel-btn:hover { background: #e2e8f0; }
 
-        // Preserve files selected through the normal file picker.
-        Array.from(input.files || []).forEach(file => transfer.items.add(file));
-
-        // Append images captured through the camera.
-        capturedFiles.forEach(file => transfer.items.add(file));
-
-        input.files = transfer.files;
-    }
-
-    function showCapturedPreview(file) {
-        const imageUrl = URL.createObjectURL(file);
-        const image = document.createElement("img");
-        image.src = imageUrl;
-        image.alt = "Captured supporting document";
-        image.style.cssText =
-            "width:120px;height:150px;object-fit:cover;border:1px solid #d8e2ef;border-radius:8px;";
-        previewContainer.appendChild(image);
-    }
-
-    openButton.addEventListener("click", async function () {
-        try {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                throw new Error("Camera access requires HTTPS or localhost and a supported browser.");
-            }
-
-            if (cameraStream) {
-                cameraStream.getTracks().forEach(track => track.stop());
-            }
-
-            cameraStream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    facingMode: { ideal: "environment" },
-                    width: { ideal: 1920 },
-                    height: { ideal: 1080 }
-                },
-                audio: false
-            });
-
-            video.srcObject = cameraStream;
-            video.style.display = "block";
-            await video.play();
-
-            captureButton.disabled = false;
-            closeButton.disabled = false;
-            status.textContent = "Camera active. Place the document inside the frame and capture it.";
-        } catch (error) {
-            status.textContent = "Unable to open camera: " + error.message;
-        }
-    });
-
-    captureButton.addEventListener("click", function () {
-        if (!video.videoWidth || !video.videoHeight) {
-            status.textContent = "Camera is not ready. Please wait and try again.";
-            return;
-        }
-
-        if (capturedFiles.length + input.files.length >= 10) {
-            status.textContent = "Maximum 10 supporting documents are allowed.";
-            return;
-        }
-
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-
-        const context = canvas.getContext("2d");
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        canvas.toBlob(function (blob) {
-            if (!blob) {
-                status.textContent = "Could not capture the document. Please try again.";
-                return;
-            }
-
-            const file = new File(
-                [blob],
-                "vendor-document-" + Date.now() + ".jpg",
-                { type: "image/jpeg" }
-            );
-
-            capturedFiles.push(file);
-            refreshInputFiles();
-            showCapturedPreview(file);
-
-            status.textContent =
-                "Document captured and attached. " +
-                (capturedFiles.length + input.files.length) +
-                " file(s) selected in total.";
-        }, "image/jpeg", 0.92);
-    });
-
-    closeButton.addEventListener("click", function () {
-        if (cameraStream) {
-            cameraStream.getTracks().forEach(track => track.stop());
-            cameraStream = null;
-        }
-
-        video.srcObject = null;
-        video.style.display = "none";
-        captureButton.disabled = true;
-        closeButton.disabled = true;
-        status.textContent = "Camera closed. Captured documents remain attached.";
-    });
-
-    // Stop the camera if the user leaves or submits the page.
-    window.addEventListener("beforeunload", function () {
-        if (cameraStream) {
-            cameraStream.getTracks().forEach(track => track.stop());
-        }
-    });
-
-    // Rebuild the input list when the user chooses files, preserving camera captures.
-    input.addEventListener("change", function () {
-        const total = input.files.length + capturedFiles.length;
-        status.textContent = total + " supporting document(s) selected.";
-    });
-});
-</script>
-
+@media (max-width: 768px) {
+    .reg-wide-page { padding: 12px !important; }
+    .ef-grid-2 { grid-template-columns: 1fr !important; }
+    .ef-span-2 { grid-column: 1 / -1 !important; }
+}
+.ef-active-pill {
+    display: inline-flex !important;
+    align-items: center;
+    width: auto !important;
+    max-width: max-content !important;
+    margin-top: 12px;
+    padding: 6px 12px;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+}
+.ef-active-pill .ef-check-label {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 7px;
+    margin: 0 !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ef-active-pill input[type="checkbox"] {
+    width: 15px !important;
+    height: 15px !important;
+    min-width: 15px !important;
+    max-width: 15px !important;
+    margin: 0 !important;
+    accent-color: #0284c7;
+}
+</style>
 {% endblock %}

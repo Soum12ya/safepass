@@ -1,0 +1,240 @@
+{% extends 'base.html' %}
+{% block title %}Party Master | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">MASTER / PARTY / LIST</span>
+            <h1 style="margin:2px 0;">Party Master</h1>
+        </div>
+    </div>
+
+    <!-- PARTY SEARCH CARD -->
+    <div class="ef-card">
+        <div class="ef-bar">PARTY SEARCH</div>
+        <div class="ef-body">
+            <form method="get" class="pm-search-form">
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       placeholder="Name, SAP Code, Mobile Number"
+                       class="pm-search-input">
+                <button type="submit" class="pm-search-btn">
+                    🔍 Search
+                </button>
+                {% if q %}
+                    <a class="btn-light pm-clear-btn" href="{% url 'party_list' %}">Clear</a>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <!-- PARTY LIST CARD -->
+    <div class="ef-card">
+        <div class="ef-bar ef-bar-split">
+            <span>LIST</span>
+            <span class="ef-count-pill">{{ parties|length }} Record{{ parties|length|pluralize }}</span>
+        </div>
+        <div class="ef-body" style="padding:0;">
+            <div class="table-scroll">
+                <table class="data-table ef-master-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Full Name</th>
+                            <th>SAP Code</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Address <small class="pm-hint">Hover to see full details</small></th>
+                            <th>Party Type</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in parties %}
+                        <tr>
+                            <td><b>{{ forloop.counter }}</b></td>
+                            <td>
+                                <a href="{% url 'party_detail' p.pk %}" class="pm-name-link">
+                                    {{ p.name|upper }}
+                                </a>
+                            </td>
+                            <td>{{ p.sap_code|default:"—" }}</td>
+                            <td>{{ p.phone|default:"—" }}</td>
+                            <td>{{ p.email|default:"—" }}</td>
+                            <td title="{{ p.address }}">{{ p.address|truncatechars:28|default:"—" }}</td>
+                            <td>{{ p.get_party_type_display }}</td>
+                            <td>
+                                {% if p.is_pending_approval %}
+                                    <span class="pill-amber">Pending Approval</span>
+                                {% elif p.is_active %}
+                                    <span class="pill-green">Active</span>
+                                {% else %}
+                                    <span class="pill-red">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="actions">
+                                {% if user.is_superuser or user.role == 'ADMIN' %}
+                                    {% if p.is_pending_approval %}
+                                        <form method="post" action="{% url 'party_approve' p.pk %}" style="display:inline;">
+                                            {% csrf_token %}
+                                            <button type="submit" class="pm-approve-btn">Approve</button>
+                                        </form>
+                                    {% endif %}
+                                {% endif %}
+                                <a href="{% url 'party_detail' p.pk %}" class="btn-light pm-action-btn">View</a>
+                                {% if user.is_superuser or user.role == 'ADMIN' or user.vendor_profile and p.vendor_id == user.vendor_profile.pk %}
+                                    <a href="{% url 'party_edit' p.pk %}" class="btn-light pm-action-btn">Edit</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="empty-state">No party records found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+.compact-pass-page { max-width: 1280px; }
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-bar-split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.ef-count-pill {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    padding: 2px 9px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.ef-body { padding: 12px 14px; }
+
+.pm-search-form {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.pm-search-input {
+    flex: 1;
+    min-width: 240px;
+    height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #0f172a;
+}
+.pm-search-btn {
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid #0284c7;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #0284c7;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pm-search-btn:hover {
+    background: #0284c7;
+    color: #ffffff;
+}
+.pm-clear-btn {
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.ef-master-table th,
+.ef-master-table td {
+    padding: 10px 12px !important;
+    font-size: 12.5px !important;
+    white-space: nowrap;
+}
+.pm-hint {
+    font-weight: 500;
+    text-transform: none;
+    color: #64748b;
+}
+.pm-name-link {
+    color: #0284c7;
+    font-weight: 700;
+    text-decoration: none;
+}
+.pm-name-link:hover {
+    text-decoration: underline;
+}
+.pm-action-btn {
+    padding: 4px 10px !important;
+    font-size: 11.5px !important;
+}
+.pm-approve-btn {
+    background: #16a34a;
+    color: #ffffff;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pm-approve-btn:hover {
+    background: #15803d;
+}
+
+.pill-green {
+    background: #16a34a;
+    color: #ffffff;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-block;
+}
+.pill-amber {
+    background: #d97706;
+    color: #ffffff;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-block;
+}
+.pill-red {
+    background: #dc2626;
+    color: #ffffff;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-block;
+}
+</style>
+{% endblock %}

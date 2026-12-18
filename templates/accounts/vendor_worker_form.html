@@ -1,99 +1,701 @@
-
 {% extends 'base.html' %}
-
-{% block title %}{{ page_title }} | IOCL Karnal{% endblock %}
+{% load static %}
+{% block title %}{{ page_title|default:"Edit Worker" }} | E-SafePass{% endblock %}
 
 {% block content %}
-<section class="dash">
-
-    <div class="dashhead">
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
         <div>
-            <span class="eyebrow">VENDOR PORTAL</span>
-            <h1>{{ page_title }}</h1>
-            <p>Enter the worker's personal and employment information.</p>
+            <span class="eyebrow">VENDOR PORTAL / {% if is_driver or worker.worker_type == 'DRIVER' or worker.worker_type == 'BOTH' %}DRIVERS{% else %}WORKERS{% endif %}</span>
+            <h1 style="margin:2px 0;">
+                {{ page_title|default:"Edit Worker" }}
+                {% if worker %}
+                    <small class="vw-code-sub">({{ worker.worker_code }})</small>
+                {% endif %}
+            </h1>
         </div>
-
-        <a href="{% url 'vendor_worker_list' %}" class="btn btn-secondary">
-            &larr; Back to Workers
-        </a>
+        <div class="vw-header-actions">
+            {% if worker %}
+                <a class="btn-light" href="{% url 'vendor_worker_detail' worker.pk %}">← Back to Worker Profile</a>
+            {% elif cancel_url %}
+                <a class="btn-light" href="{{ cancel_url }}">← Back</a>
+            {% else %}
+                <a class="btn-light" href="{% url 'vendor_dashboard' %}">← Back to Dashboard</a>
+            {% endif %}
+        </div>
     </div>
 
-    <article class="content worker-form-card">
+    <form method="post" enctype="multipart/form-data" id="vendorWorkerEditForm" data-wizard-form>
+        {% csrf_token %}
 
-        <form method="post" enctype="multipart/form-data">
-            {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="ef-card">
+                <div class="ef-body vw-form-errors">{{ form.non_field_errors }}</div>
+            </div>
+        {% endif %}
 
-            {% if form.non_field_errors %}
-                <div class="form-errors">
-                    {{ form.non_field_errors }}
-                </div>
-            {% endif %}
-
-            <h2>Personal Information</h2>
-
-            <div class="worker-form-grid">
-
-                {% for field in form %}
-                    {% if field.name != 'aadhaar_number' %}
-                        <div class="form-field {% if field.name == 'address' %}form-field-full{% endif %}">
-
-                            <label for="{{ field.id_for_label }}">
-                                {{ field.label }}
-                                {% if field.field.required %}
-                                    <span>*</span>
+        <!-- STEP 1: PERSONAL DETAILS -->
+        <div class="ef-card step-panel" data-step="1">
+            <div class="ef-bar ef-bar-split">
+                <span>PERSONAL DETAILS (STEP 1 OF 3)</span>
+                <span class="ef-step-pill">{% if vendor %}{{ vendor.company_name }}{% endif %}</span>
+            </div>
+            <div class="ef-body">
+                <div class="ef-grid-4">
+                    {% if form.party %}
+                        <div class="ef-field">
+                            <label for="{{ form.party.id_for_label }}">Party <span class="req">*</span></label>
+                            {{ form.party }}
+                            {% for error in form.party.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="ef-field">
+                            <label>Party <span class="req">*</span></label>
+                            <div class="ef-static-info">
+                                {% if latest_assignment and latest_assignment.party %}
+                                    <strong>{{ latest_assignment.party.name }}</strong>
+                                {% elif vendor %}
+                                    <strong>{{ vendor.company_name }}</strong>
+                                {% else %}
+                                    —
                                 {% endif %}
-                            </label>
-
-                            {{ field }}
-
-                            {% if field.help_text %}
-                                <small>{{ field.help_text }}</small>
-                            {% endif %}
-
-                            {% for error in field.errors %}
-                                <small class="field-error">{{ error }}</small>
-                            {% endfor %}
-
+                            </div>
                         </div>
                     {% endif %}
-                {% endfor %}
 
-                <!-- Aadhaar Number Field -->
-                <div class="form-field">
+                    <div class="ef-field">
+                        <label for="{{ form.worker_type.id_for_label }}">Type <span class="req">*</span></label>
+                        {{ form.worker_type }}
+                        {% for error in form.worker_type.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
 
-                    <label for="{{ form.aadhaar_number.id_for_label }}">
-                        Aadhaar Card Number <span>*</span>
-                    </label>
+                    <div class="ef-field">
+                        <label for="{{ form.full_name.id_for_label }}">Full Name <span class="req">*</span></label>
+                        {{ form.full_name }}
+                        {% for error in form.full_name.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
 
-                    {{ form.aadhaar_number }}
+                    <div class="ef-field">
+                        <label for="{{ form.date_of_birth.id_for_label }}">DOB <span class="req">*</span></label>
+                        {{ form.date_of_birth }}
+                        {% for error in form.date_of_birth.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
 
-                    {% if form.aadhaar_number.help_text %}
-                        <small class="field-help">
-                            {{ form.aadhaar_number.help_text }}
-                        </small>
+                    <div class="ef-field">
+                        <label for="{{ form.father_name.id_for_label }}">Father's Name <span class="req">*</span></label>
+                        {{ form.father_name }}
+                        {% for error in form.father_name.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.mobile.id_for_label }}">Phone Number <span class="req">*</span></label>
+                        {{ form.mobile }}
+                        {% for error in form.mobile.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.address.id_for_label }}">Address <span class="req">*</span></label>
+                        {{ form.address }}
+                        {% for error in form.address.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.identity_mark.id_for_label }}">Identity Mark</label>
+                        {{ form.identity_mark }}
+                        {% for error in form.identity_mark.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.gender.id_for_label }}">Gender <span class="req">*</span></label>
+                        {{ form.gender }}
+                        {% for error in form.gender.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.blood_group.id_for_label }}">Blood Group <span class="req">*</span></label>
+                        {{ form.blood_group }}
+                        {% for error in form.blood_group.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.designation.id_for_label }}">Designation <span class="req">*</span></label>
+                        {{ form.designation }}
+                        {% for error in form.designation.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.joining_date.id_for_label }}">Joining Date <span class="req">*</span></label>
+                        {{ form.joining_date }}
+                        {% for error in form.joining_date.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    {% if form.truck %}
+                        <div class="ef-field">
+                            <label for="{{ form.truck.id_for_label }}">Truck Number</label>
+                            {{ form.truck }}
+                            {% for error in form.truck.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="ef-field">
+                            <label>Truck Number</label>
+                            <div class="ef-static-info">
+                                {% if latest_assignment and latest_assignment.truck %}
+                                    {{ latest_assignment.truck.tt_number }}
+                                {% elif latest_assignment and latest_assignment.truck_number %}
+                                    {{ latest_assignment.truck_number }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </div>
+                        </div>
                     {% endif %}
 
-                    {% for error in form.aadhaar_number.errors %}
-                        <small class="field-error">{{ error }}</small>
-                    {% endfor %}
+                    <div class="ef-field">
+                        <label for="{{ form.email.id_for_label }}">Email</label>
+                        {{ form.email }}
+                        {% for error in form.email.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
 
+                    <div class="ef-field">
+                        <label for="{{ form.emergency_contact_name.id_for_label }}">Emergency Contact</label>
+                        {{ form.emergency_contact_name }}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.emergency_contact_mobile.id_for_label }}">Emergency Mobile</label>
+                        {{ form.emergency_contact_mobile }}
+                    </div>
                 </div>
 
+                <!-- Driver Licence & Assignment Block (visible for drivers or toggled by Type select) -->
+                <div class="ef-driver-box vw-mt-12" id="driverLicenceSection"
+                     {% if not is_driver and worker.worker_type != 'DRIVER' and worker.worker_type != 'BOTH' and not form.dl_number %}hidden{% endif %}>
+                    <div class="ef-subbar">DRIVER LICENCE & ASSIGNMENT DETAILS</div>
+                    <div class="ef-grid-4 vw-mt-8">
+                        <div class="ef-field">
+                            <label for="{% if form.dl_number %}{{ form.dl_number.id_for_label }}{% else %}id_dl_number{% endif %}">DL Number</label>
+                            {% if form.dl_number %}
+                                {{ form.dl_number }}
+                            {% else %}
+                                <input type="text" id="id_dl_number" name="dl_number"
+                                       value="{{ request.POST.dl_number|default:latest_assignment.dl_number|default:'' }}"
+                                       placeholder="Driving Licence No">
+                            {% endif %}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="{% if form.dl_issuing_rto %}{{ form.dl_issuing_rto.id_for_label }}{% else %}id_dl_issuing_rto{% endif %}">Issuing RTO</label>
+                            {% if form.dl_issuing_rto %}
+                                {{ form.dl_issuing_rto }}
+                            {% else %}
+                                <input type="text" id="id_dl_issuing_rto" name="dl_issuing_rto"
+                                       value="{{ request.POST.dl_issuing_rto|default:latest_assignment.issuing_rto|default:'' }}"
+                                       placeholder="Issuing RTO">
+                            {% endif %}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="{% if form.dl_validity %}{{ form.dl_validity.id_for_label }}{% else %}id_dl_validity{% endif %}">DL Validity</label>
+                            {% if form.dl_validity %}
+                                {{ form.dl_validity }}
+                            {% else %}
+                                <input type="date" id="id_dl_validity" name="dl_validity"
+                                       value="{{ request.POST.dl_validity|default:latest_assignment.dl_valid_until|date:'Y-m-d'|default:'' }}">
+                            {% endif %}
+                        </div>
+
+                        <div class="ef-field">
+                            <label>Assigned TT / Vehicle</label>
+                            <div class="ef-static-info">
+                                {% if latest_assignment and latest_assignment.truck %}
+                                    {{ latest_assignment.truck.tt_number }}
+                                {% elif latest_assignment and latest_assignment.truck_number %}
+                                    {{ latest_assignment.truck_number }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-footer">
+                    <div class="vw-footer-left">
+                        <button type="button" class="ef-next-btn" data-next="2">Next</button>
+                        <button type="button" class="ef-all-btn" id="vwShowAllBtn1" data-show-all>All Fields</button>
+                    </div>
+                    <small class="ef-req-note">Marked with * Are Required</small>
+                </div>
             </div>
+        </div>
 
-            <div class="form-actions">
-                <a href="{% url 'vendor_worker_list' %}" class="btn btn-secondary">
-                    Cancel
-                </a>
+        <!-- STEP 2: MEDICAL, VERIFICATION, OISD & DOCUMENTS -->
+        <div class="ef-card step-panel" data-step="2" hidden>
+            <div class="ef-bar">MEDICAL, VERIFICATION, OISD & DOCUMENTS (STEP 2 OF 3)</div>
+            <div class="ef-body">
+                <div class="ef-grid-4">
+                    <div class="ef-field">
+                        <label for="{{ form.skill_category.id_for_label }}">Skill Category</label>
+                        {{ form.skill_category }}
+                    </div>
 
-                <button type="submit" class="btn btn-primary">
-                    {{ button_text }}
-                </button>
+                    <div class="ef-field">
+                        <label for="{{ form.skill_entity.id_for_label }}">Skill Option</label>
+                        {{ form.skill_entity }}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.designation_entity.id_for_label }}">Designation Option</label>
+                        {{ form.designation_entity }}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.aadhaar_number.id_for_label }}">ID Number</label>
+                        {{ form.aadhaar_number }}
+                        {% for error in form.aadhaar_number.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    {% for field in step2_extra_fields %}
+                        <div class="ef-field">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <div class="ef-grid-2 vw-upload-grid vw-mt-12">
+                    <div class="ef-field ef-upload-card">
+                        <label for="{{ form.photo.id_for_label }}">Upload Picture / Camera</label>
+                        <div class="vw-photo-widget">
+                            {{ form.photo }}
+                        </div>
+                        {% if worker and worker.photo %}
+                            <div class="vw-current-file">
+                                Current: <a href="{% url 'vendor_worker_photo' worker.pk %}" target="_blank" rel="noopener noreferrer">{{ worker.photo.name|cut:"private/worker_photos/" }}</a>
+                            </div>
+                        {% endif %}
+                        {% for error in form.photo.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field ef-upload-card">
+                        <label for="id_supporting_doc">Upload Supporting Documents</label>
+                        <input type="file"
+                               name="supporting_doc"
+                               id="id_supporting_doc"
+                               accept="image/*,.pdf"
+                               data-no-webcam="1"
+                               class="no-webcam">
+                    </div>
+                </div>
+
+                <div class="step-footer">
+                    <div class="vw-footer-left">
+                        <button type="button" class="btn-light" data-prev="1">← Previous</button>
+                        <button type="button" class="ef-next-btn" data-next="3">Next: Renew Pass</button>
+                        <button type="button" class="ef-all-btn" id="vwShowAllBtn2" data-show-all>All Fields</button>
+                    </div>
+                    <small class="ef-req-note">Marked with * Are Required</small>
+                </div>
             </div>
+        </div>
 
-        </form>
+        <!-- STEP 3: RENEW PASS (SENT TO ASSIGNED OFFICER FOR APPROVAL) -->
+        {% if worker %}
+        <div class="ef-card step-panel" data-step="3" hidden>
+            <div class="ef-bar ef-bar-split">
+                <span>RENEW PASS & SUBMIT TO OFFICER (STEP 3 OF 3)</span>
+                {% if latest_issued_pass %}
+                    <a href="{% url 'gate_pass_pdf' latest_issued_pass.pk %}?mode=view"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="ef-pdf-badge">
+                        View / Download Pass PDF
+                    </a>
+                {% endif %}
+            </div>
+            <div class="ef-body">
+                <div class="ef-renew-toggle-row">
+                    <label class="ef-renew-check">
+                        <input type="checkbox" name="renew_pass" value="1" id="id_renew_pass"
+                               {% if request.POST.renew_pass == '1' %}checked{% endif %}>
+                        <span>Apply for Gate Pass Renewal with same worker details</span>
+                    </label>
+                    {% if latest_application %}
+                        <span class="ef-renew-meta">
+                            Latest Status: <strong>{{ latest_application.get_status_display }}</strong>
+                            {% if latest_application.requested_end_date %}
+                                (Valid till {{ latest_application.requested_end_date|date:"d M Y" }})
+                            {% endif %}
+                        </span>
+                    {% endif %}
+                </div>
 
-    </article>
+                <div class="ef-grid-4 vw-mt-12">
+                    <div class="ef-field">
+                        <label for="id_renew_pass_type">Pass Type <span class="req">*</span></label>
+                        <select name="renew_pass_type" id="id_renew_pass_type">
+                            {% for val, label in pass_types %}
+                                <option value="{{ val }}"
+                                    {% if request.POST.renew_pass_type %}
+                                        {% if request.POST.renew_pass_type == val %}selected{% endif %}
+                                    {% elif default_pass_type == val %}
+                                        selected
+                                    {% endif %}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
 
+                    <div class="ef-field">
+                        <label for="id_renew_start_date">Requested From <span class="req">*</span></label>
+                        <input type="date"
+                               name="renew_start_date"
+                               id="id_renew_start_date"
+                               value="{{ request.POST.renew_start_date|default:default_start }}">
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_renew_end_date">Requested Until (Max 1 Month / 30d) <span class="req">*</span></label>
+                        <input type="date"
+                               name="renew_end_date"
+                               id="id_renew_end_date"
+                               value="{{ request.POST.renew_end_date|default:default_end }}">
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="id_renew_officer">Assigned Officer <span class="req">*</span></label>
+                        <select name="renew_officer" id="id_renew_officer">
+                            <option value="">-- Select Officer --</option>
+                            {% for off in officers %}
+                                <option value="{{ off.pk }}"
+                                    {% if request.POST.renew_officer %}
+                                        {% if request.POST.renew_officer == off.pk|stringformat:"s" %}selected{% endif %}
+                                    {% elif default_officer_id == off.pk %}
+                                        selected
+                                    {% endif %}>
+                                    {{ off.user.full_name }}{% if off.designation %} ({{ off.designation }}){% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="ef-field ef-span-2">
+                        <label for="id_renew_purpose">Purpose of Entry <span class="req">*</span></label>
+                        <input type="text"
+                               name="renew_purpose"
+                               id="id_renew_purpose"
+                               value="{{ request.POST.renew_purpose|default:default_purpose }}">
+                    </div>
+
+                    <div class="ef-field ef-span-2">
+                        <label>Worker & Assignment</label>
+                        <div class="ef-static-info">
+                            <strong>{{ worker.full_name }}</strong> ({{ worker.worker_code }})
+                            {% if latest_assignment %} — {{ latest_assignment.party.name }}{% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-footer">
+                    <div class="vw-footer-left">
+                        <button type="button" class="btn-light" data-prev="2">← Previous</button>
+                        <button type="button" class="ef-all-btn" id="vwShowAllBtn3" data-show-all>All Fields</button>
+                        <a class="btn-light" href="{% url 'vendor_worker_detail' worker.pk %}">Cancel</a>
+                        <button class="ef-next-btn vw-submit-btn" type="submit">
+                            {{ button_text|default:"Update Worker" }}
+                        </button>
+                    </div>
+                    <small class="ef-req-note">Marked with * Are Required</small>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="ef-card step-panel" data-step="3" hidden>
+            <div class="ef-bar">CONFIRMATION (STEP 3 OF 3)</div>
+            <div class="ef-body">
+                <div class="step-footer">
+                    <div class="vw-footer-left">
+                        <button type="button" class="btn-light" data-prev="2">← Previous</button>
+                        <button type="button" class="ef-all-btn" id="vwShowAllBtn3" data-show-all>All Fields</button>
+                        <a class="btn-light" href="{{ cancel_url|default:'/portal/vendor/dashboard/' }}">Cancel</a>
+                        <button class="ef-next-btn vw-submit-btn" type="submit">
+                            {{ button_text|default:"Save" }}
+                        </button>
+                    </div>
+                    <small class="ef-req-note">Marked with * Are Required</small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </form>
 </section>
+
+<style>
+.compact-pass-page { max-width: 1280px; }
+.vw-code-sub { font-size: 13px; font-weight: 700; color: #64748b; }
+.vw-header-actions { display: flex; gap: 8px; align-items: center; }
+.vw-form-errors { color: #b91c1c; font-size: 12px; font-weight: 700; }
+.vw-field-error { color: #dc2626; font-size: 11px; }
+.vw-footer-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.vw-mt-12 { margin-top: 12px; }
+.vw-mt-8 { margin-top: 8px; }
+.vw-submit-btn { padding: 9px 22px; }
+
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-subbar {
+    font-size: 11px;
+    font-weight: 800;
+    color: #07539b;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.ef-driver-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 10px 12px;
+}
+.ef-bar-split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.ef-step-pill {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+}
+.ef-body { padding: 12px 14px; }
+
+.ef-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ef-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ef-span-2 { grid-column: span 2; }
+.ef-field {
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 6px 10px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.ef-field label { font-size: 11px; font-weight: 700; color: #64748b; margin: 0; line-height: 1.2; }
+.ef-field .req { color: #dc2626; margin-left: 2px; }
+.ef-field input,
+.ef-field select,
+.ef-field textarea {
+    width: 100%;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 2px 0 !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #0f172a;
+    box-shadow: none !important;
+    min-height: 24px;
+}
+.ef-field textarea { height: 34px !important; min-height: 34px !important; resize: vertical; }
+.ef-static-info { font-size: 13px; color: #0f294a; padding: 3px 0; }
+
+.vw-upload-grid { align-items: stretch; }
+.ef-upload-card { overflow: hidden; gap: 8px; padding: 10px 12px; }
+.vw-photo-widget {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0;
+}
+.vw-photo-widget a,
+.vw-photo-widget input[type="checkbox"],
+.vw-photo-widget label[for$="-clear_id"] {
+    display: none !important;
+}
+.vw-photo-widget input[type="file"] {
+    font-size: 12px !important;
+    max-width: 100%;
+}
+.vw-current-file {
+    font-size: 11.5px;
+    color: #475569;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.vw-current-file a { color: #07539b; font-weight: 700; text-decoration: none; }
+.ef-upload-card .webcam-preview-box + .webcam-preview-box,
+.ef-upload-card [data-preview-box] + [data-preview-box] {
+    display: none !important;
+}
+.ef-upload-card img,
+.ef-upload-card canvas,
+.ef-upload-card video {
+    max-width: 100% !important;
+    height: auto !important;
+}
+
+.ef-renew-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 9px 12px;
+}
+.ef-renew-check {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    cursor: pointer;
+}
+.ef-renew-check input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    accent-color: #f28c28;
+}
+.ef-renew-meta { font-size: 12px; color: #475569; }
+.ef-pdf-badge {
+    background: #ffffff;
+    color: #07539b !important;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none !important;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.step-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid #d8dee6;
+}
+.ef-next-btn {
+    background: #f28c28;
+    color: #ffffff;
+    border: none;
+    border-radius: 5px;
+    padding: 8px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+}
+.ef-all-btn {
+    background: transparent;
+    color: #dc2626;
+    border: none;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 6px 10px;
+}
+.ef-req-note { color: #dc2626; font-size: 11.5px; font-weight: 700; }
+
+@media (max-width: 1024px) {
+    .ef-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .ef-grid-4,
+    .ef-grid-2 { grid-template-columns: 1fr; }
+    .ef-span-2 { grid-column: span 1; }
+}
+</style>
+
+<script>
+(() => {
+    const panels = [...document.querySelectorAll('.step-panel')];
+    function showStep(stepNum) {
+        panels.forEach((p) => { p.hidden = String(p.dataset.step) !== String(stepNum); });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function showAll() {
+        panels.forEach((p) => { p.hidden = false; });
+    }
+    document.querySelectorAll('[data-next]').forEach((btn) => {
+        btn.addEventListener('click', () => showStep(btn.dataset.next));
+    });
+    document.querySelectorAll('[data-prev]').forEach((btn) => {
+        btn.addEventListener('click', () => showStep(btn.dataset.prev));
+    });
+    document.querySelectorAll('[data-show-all]').forEach((btn) => {
+        btn.addEventListener('click', showAll);
+    });
+
+    const typeSelect = document.getElementById('{{ form.worker_type.id_for_label }}');
+    const driverSection = document.getElementById('driverLicenceSection');
+    function syncDriverSection() {
+        if (!typeSelect || !driverSection) return;
+        const val = (typeSelect.value || '').toUpperCase();
+        driverSection.hidden = !(val === 'DRIVER' || val === 'BOTH');
+    }
+    if (typeSelect) {
+        typeSelect.addEventListener('change', syncDriverSection);
+        syncDriverSection();
+    }
+
+    const renewCheck = document.getElementById('id_renew_pass');
+    if (renewCheck && renewCheck.checked) {
+        showAll();
+    }
+
+    function guardWebcamInputs() {
+        const inputs = document.querySelectorAll('input[type="file"]');
+        inputs.forEach((el) => {
+            if (el.dataset.noWebcam === "1" || el.dataset.webcamBound === "1") return;
+            el.dataset.webcamBound = "1";
+        });
+    }
+    if (typeof window.initWebcamUploads === "function") {
+        const origInit = window.initWebcamUploads;
+        window.initWebcamUploads = function () {
+            guardWebcamInputs();
+            return origInit.apply(this, arguments);
+        };
+    }
+    guardWebcamInputs();
+})();
+</script>
 {% endblock %}

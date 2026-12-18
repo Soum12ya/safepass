@@ -1,0 +1,434 @@
+{% extends 'base.html' %}
+{% block title %}Application #{{ application.pk }} | E-SafePass{% endblock %}
+
+{% block content %}
+<section class="portal-page compact-app-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">GATE PASS APPLICATION · #{{ application.pk }}</span>
+            <h1 style="margin:2px 0;font-size:22px;">
+                {{ worker.full_name }}
+                <small style="font-size:13px;font-weight:700;color:#64748b;">({{ worker.worker_code }})</small>
+            </h1>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <span class="app-status-badge st-{{ application.status|lower }}">{{ application.get_status_display }}</span>
+            <a class="btn-light" href="{% url 'admin_worker_detail' worker.pk %}">Worker Profile</a>
+            <a class="btn-light" href="{% url 'admin_application_list' %}">← All Applications</a>
+        </div>
+    </div>
+
+    <!-- TOP CARD: PHOTO + FULL AADHAAR + WORKER PERSONAL DETAILS -->
+    <div class="ef-card">
+        <div class="ef-bar">WORKER PROFILE & IDENTITY DETAILS</div>
+        <div class="ef-body">
+            <div class="ef-profile-layout">
+                <!-- PHOTO COLUMN -->
+                <div class="ef-photo-col">
+                    {% if worker.photo %}
+                        <img src="{% url 'admin_worker_photo' worker.pk %}" alt="{{ worker.full_name }}" class="ef-worker-photo">
+                    {% else %}
+                        <div class="ef-photo-placeholder">No Photo</div>
+                    {% endif %}
+                    <div class="ef-photo-caption">{{ worker.get_worker_type_display }}</div>
+                </div>
+
+                <!-- 4-COLUMN FORM-LIKE FIELDS -->
+                <div class="ef-grid-4" style="flex:1;">
+                    <div class="ef-field ef-highlight">
+                        <label>Aadhaar Number (Full)</label>
+                        <input type="text" readonly value="{% if full_aadhaar %}{{ full_aadhaar }}{% else %}XXXX-XXXX-{{ worker.aadhaar_last4|default:'----' }}{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Full Name</label>
+                        <input type="text" readonly value="{{ worker.full_name }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Father's Name</label>
+                        <input type="text" readonly value="{{ worker.father_name|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Mobile Number</label>
+                        <input type="text" readonly value="{{ worker.mobile|default:'—' }}">
+                    </div>
+
+                    <div class="ef-field">
+                        <label>Date of Birth</label>
+                        <input type="text" readonly value="{{ worker.date_of_birth|date:'d-m-Y'|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Gender / Blood Group</label>
+                        <input type="text" readonly value="{{ worker.get_gender_display }} / {{ worker.blood_group|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Designation</label>
+                        <input type="text" readonly value="{{ worker.designation_entity.name|default:worker.designation|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Skill Category</label>
+                        <input type="text" readonly value="{{ worker.skill_entity.name|default:worker.skill_category|default:'—' }}">
+                    </div>
+
+                    <div class="ef-field">
+                        <label>Identity Mark</label>
+                        <input type="text" readonly value="{{ worker.identity_mark|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Email</label>
+                        <input type="text" readonly value="{{ worker.email|default:'—' }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Emergency Contact</label>
+                        <input type="text" readonly value="{% if worker.emergency_contact_name %}{{ worker.emergency_contact_name }} ({{ worker.emergency_contact_mobile|default:'—' }}){% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Joining Date</label>
+                        <input type="text" readonly value="{{ worker.joining_date|date:'d-m-Y'|default:'—' }}">
+                    </div>
+
+                    <div class="ef-field ef-span-4">
+                        <label>Residential Address</label>
+                        <input type="text" readonly value="{{ worker.address|default:'—' }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MIDDLE CARD: APPLICATION, PARTY, TT & COMPLIANCE SNAPSHOT -->
+    <div class="ef-card">
+        <div class="ef-bar">APPLICATION, PARTY, TT & COMPLIANCE DETAILS</div>
+        <div class="ef-body">
+            <div class="ef-grid-4">
+                <div class="ef-field">
+                    <label>Vendor / Contractor</label>
+                    <input type="text" readonly value="{{ worker.vendor.company_name|default:'Admin Managed' }}">
+                </div>
+                <div class="ef-field">
+                    <label>Party</label>
+                    <input type="text" readonly value="{% if application.assignment and application.assignment.party %}{{ application.assignment.party.name }}{% elif application.assignment and application.assignment.party_name %}{{ application.assignment.party_name }}{% else %}—{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>TT / Truck Number</label>
+                    <input type="text" readonly value="{% if application.assignment and application.assignment.truck %}{{ application.assignment.truck.tt_number }}{% elif application.assignment and application.assignment.truck_number %}{{ application.assignment.truck_number }}{% else %}—{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Order / Contract No</label>
+                    <input type="text" readonly value="{% if application.assignment %}{{ application.assignment.order_number|default:'—' }}{% else %}—{% endif %}">
+                </div>
+
+                <div class="ef-field">
+                    <label>Pass Type</label>
+                    <input type="text" readonly value="{{ application.get_pass_type_display }}">
+                </div>
+                <div class="ef-field">
+                    <label>Requested Validity</label>
+                    <input type="text" readonly value="{{ application.requested_start_date|date:'d-m-Y' }} to {{ application.requested_end_date|date:'d-m-Y' }}">
+                </div>
+                <div class="ef-field">
+                    <label>Assigned Officer</label>
+                    <input type="text" readonly value="{% if application.assigned_officer %}{{ application.assigned_officer.employee_id }} · {{ application.assigned_officer.user.full_name }}{% else %}—{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Issued Pass No</label>
+                    <input type="text" readonly value="{% if application.issued_pass %}{{ application.issued_pass.pass_number }}{% else %}Not Issued Yet{% endif %}">
+                </div>
+
+                <div class="ef-field">
+                    <label>Police Verification</label>
+                    <input type="text" readonly value="{% if latest_verification %}{{ latest_verification.get_status_display }} ({{ latest_verification.police_station|default:'—' }}){% else %}Not Recorded{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Medical / Eyesight</label>
+                    <input type="text" readonly value="{% if latest_medical %}HIV: {{ latest_medical.get_hiv_test_status_display }} | Eye: {{ latest_medical.eyesight_result|default:'—' }}{% else %}Not Recorded{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Driving Licence</label>
+                    <input type="text" readonly value="{% if latest_licence %}{{ latest_licence.licence_number }} (Exp: {{ latest_licence.valid_until|date:'d-m-Y'|default:'—' }}){% else %}—{% endif %}">
+                </div>
+                <div class="ef-field">
+                    <label>Training</label>
+                    <input type="text" readonly value="{% if latest_training %}{{ latest_training.get_training_type_display }} (Exp: {{ latest_training.valid_until|date:'d-m-Y'|default:'—' }}){% else %}—{% endif %}">
+                </div>
+
+                <div class="ef-field ef-span-2">
+                    <label>Purpose of Entry</label>
+                    <input type="text" readonly value="{{ application.purpose|default:'—' }}">
+                </div>
+                <div class="ef-field ef-span-2">
+                    <label>Review Remarks</label>
+                    <input type="text" readonly value="{{ application.review_remarks|default:'—' }}">
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ADMIN APPROVAL / REVIEW ACTION -->
+    {% if application.status != 'APPROVED' %}
+    <div class="ef-card no-print">
+        <div class="ef-bar" style="background:#07539b;">ADMIN DECISION (APPROVE / RETURN / REJECT)</div>
+        <div class="ef-body">
+            <form method="post" action="{% url 'admin_review_application' application.pk %}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                {% csrf_token %}
+                <input type="text"
+                       name="remarks"
+                       placeholder="Enter approval note or reason (required for Return / Reject)"
+                       style="flex:1;min-width:240px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:5px;font-size:12.5px;background:#fff;">
+                <button type="submit" name="decision" value="APPROVED" class="btn-primary" style="background:#15966a;padding:8px 16px;font-size:12px;">
+                    ✔ Approve & Issue Pass
+                </button>
+                <button type="submit" name="decision" value="RETURNED" class="btn-primary" style="background:#d97706;padding:8px 14px;font-size:12px;">
+                    ↩ Return
+                </button>
+                <button type="submit" name="decision" value="REJECTED" class="btn-primary" style="background:#dc2626;padding:8px 14px;font-size:12px;">
+                    ✖ Reject
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- EDIT / RENEW PASS CARD -->
+    <div class="ef-card no-print">
+        <div class="ef-bar" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>EDIT OR RENEW PASS</span>
+            <button type="button" onclick="window.print()" style="background:#07539b;color:#fff;border:none;border-radius:4px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;">
+                🖨 Print This Page
+            </button>
+        </div>
+        <div class="ef-body">
+            <!-- Edit Form -->
+            <form method="post" action="{% url 'admin_application_update_renew' application.pk %}" style="margin-bottom:10px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="edit">
+                <div class="ef-grid-4">
+                    <div class="ef-field">
+                        <label>Pass Type</label>
+                        <select name="pass_type">
+                            {% for val, lbl in pass_types %}
+                                <option value="{{ val }}" {% if application.pass_type == val %}selected{% endif %}>{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="ef-field">
+                        <label>Start Date</label>
+                        <input type="date" name="requested_start_date" value="{{ application.requested_start_date|date:'Y-m-d' }}" required>
+                    </div>
+                    <div class="ef-field">
+                        <label>End Date</label>
+                        <input type="date" name="requested_end_date" value="{{ application.requested_end_date|date:'Y-m-d' }}" required>
+                    </div>
+                    <div class="ef-field">
+                        <label>Assigned Officer</label>
+                        <select name="assigned_officer">
+                            {% for o in officers %}
+                                <option value="{{ o.pk }}" {% if application.assigned_officer_id == o.pk %}selected{% endif %}>
+                                    {{ o.employee_id }} · {{ o.user.full_name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="ef-field ef-span-4" style="flex-direction:row;align-items:center;gap:8px;">
+                        <input type="text" name="purpose" value="{{ application.purpose }}" placeholder="Purpose of entry" style="flex:1;">
+                        <button type="submit" class="btn-primary" style="padding:6px 14px;font-size:12px;">Save Changes</button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Quick Renew Bar -->
+            <form method="post" action="{% url 'admin_application_update_renew' application.pk %}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed #cbd5e1;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="renew">
+                <strong style="font-size:12px;color:#0f172a;">Quick Renew Pass:</strong>
+                <input type="number" name="renew_days" min="1" max="365" value="7" style="width:76px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:5px;font-size:12px;">
+                <span style="font-size:12px;color:#64748b;">day(s)</span>
+                <button type="submit" class="btn-primary" style="background:#15966a;padding:6px 14px;font-size:12px;">♻ Renew Validity</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<style>
+.compact-app-page { max-width: 1320px; }
+.app-status-badge {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+.st-pending  { background: #fff5e8; color: #d97706; border: 1px solid #fcd34d; }
+.st-approved { background: #ecfdf5; color: #15803d; border: 1px solid #86efac; }
+.st-rejected { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+.st-returned { background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; }
+
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 7px 12px;
+    text-transform: uppercase;
+}
+.ef-body { padding: 10px 12px; }
+
+.ef-profile-layout {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+}
+.ef-photo-col {
+    flex: 0 0 132px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 8px;
+    gap: 6px;
+}
+.ef-worker-photo {
+    width: 114px;
+    height: 138px;
+    object-fit: cover;
+    border-radius: 5px;
+    border: 1px solid #cbd5e1;
+}
+.ef-photo-placeholder {
+    width: 114px;
+    height: 138px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 5px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+}
+.ef-photo-caption {
+    font-size: 11px;
+    font-weight: 800;
+    color: #07539b;
+    text-align: center;
+}
+
+.ef-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.ef-span-2 { grid-column: span 2; }
+.ef-span-4 { grid-column: span 4; }
+.ef-field {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    padding: 4px 9px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.ef-highlight {
+    border-color: #16a34a;
+    background: #f0fdf4;
+}
+.ef-field label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    margin: 0;
+}
+.ef-field input {
+    width: 100%;
+    border: none !important;
+    background: transparent !important;
+    padding: 1px 0 !important;
+    margin: 0 !important;
+    font-size: 12.5px !important;
+    font-weight: 700;
+    color: #0f172a;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.ef-bottom-split {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 12px;
+}
+.ef-doc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ef-doc-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    padding: 7px 10px;
+}
+.ef-doc-type { font-size: 12px; font-weight: 800; color: #0f172a; }
+.ef-doc-meta { font-size: 11px; color: #64748b; }
+.ef-doc-btn {
+    padding: 5px 10px;
+    background: #07539b;
+    color: #fff !important;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.ef-doc-btn:hover { background: #ed7d22; }
+.ef-compact-table th, .ef-compact-table td {
+    padding: 7px 10px !important;
+    font-size: 11.5px !important;
+}
+.ef-empty-inline {
+    padding: 14px;
+    text-align: center;
+    color: #64748b;
+    font-size: 12px;
+}
+
+@media (max-width: 1024px) {
+    .ef-profile-layout { flex-direction: column; }
+    .ef-photo-col { flex: none; flex-direction: row; }
+    .ef-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ef-span-4 { grid-column: span 2; }
+    .ef-bottom-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+    .ef-grid-4 { grid-template-columns: 1fr; }
+    .ef-span-2, .ef-span-4 { grid-column: span 1; }
+}
+</style>
+<style>
+@media print {
+    .admin-sidebar, .mobile-app-header, .footer, .no-print { display: none !important; }
+    .admin-main { padding: 0 !important; margin: 0 !important; }
+}
+</style>
+<script>
+if (new URLSearchParams(location.search).get('print') === '1') {
+    window.addEventListener('load', () => window.print());
+}
+</script>
+{% endblock %}

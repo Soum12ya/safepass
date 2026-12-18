@@ -1,4 +1,3 @@
-
 {% load static %}
 
 <!DOCTYPE html>
@@ -6,6 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="IndianOil Indane LPG Bottling Plant, Karnal - Secure Gate Pass Portal">
 
     <title>{% block title %}IOCL Karnal Gate Pass Portal{% endblock %}</title>
 
@@ -17,9 +17,7 @@
         {% endif %}
     {% endif %}
 
-
 <style id="iocl-mobile-layout-fix">
-/* Keep the mobile-only header completely hidden on desktop. */
 .mobile-app-header {
     display: none !important;
 }
@@ -129,15 +127,40 @@
         top: calc(100% + 9px) !important;
         right: 0 !important;
         z-index: 10000 !important;
-        width: min(285px, calc(100vw - 24px)) !important;
-        padding: 13px !important;
-        background: #fff !important;
-        border: 1px solid #e2e8f0 !important;
+        width: 154px !important;
+        min-width: 154px !important;
+        padding: 8px !important;
+        background: #ffffff !important;
+        border: 1px solid #e5eaf1 !important;
         border-radius: 13px !important;
-        box-shadow: 0 14px 35px rgba(15,42,74,.2) !important;
+        box-shadow: 0 10px 28px rgba(15, 42, 74, 0.16) !important;
     }
     body.admin-shell-body .mobile-profile-menu[hidden] {
         display: none !important;
+    }
+    body.admin-shell-body .mobile-profile-menu form {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    body.admin-shell-body .mobile-profile-menu .mobile-profile-logout {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 9px !important;
+        width: 100% !important;
+        min-height: 42px !important;
+        margin: 0 !important;
+        padding: 10px 12px !important;
+        color: #c83232 !important;
+        background: #fff5f5 !important;
+        border: 1px solid #f4d1d1 !important;
+        border-radius: 9px !important;
+        font-family: inherit !important;
+        font-size: 14px !important;
+        font-weight: 700 !important;
+        cursor: pointer !important;
     }
     body.admin-shell-body .admin-sidebar {
         display: none !important;
@@ -165,43 +188,6 @@
         justify-content: center !important;
         width: 100% !important;
     }
-
-    /* Fluid dashboard content */
-    body.admin-shell-body .dashboard-container,
-    body.admin-shell-body .dash,
-    body.admin-shell-body .dashboard-header,
-    body.admin-shell-body .dashhead,
-    body.admin-shell-body .content,
-    body.admin-shell-body .content-card,
-    body.admin-shell-body .profile-card,
-    body.admin-shell-body .table-container,
-    body.admin-shell-body .tablewrap {
-        max-width: 100% !important;
-        min-width: 0 !important;
-    }
-    body.admin-shell-body .stats,
-    body.admin-shell-body .cards,
-    body.admin-shell-body .dashboard-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 10px !important;
-    }
-    body.admin-shell-body .stat-card,
-    body.admin-shell-body .content-card,
-    body.admin-shell-body .profile-card,
-    body.admin-shell-body .content {
-        min-width: 0 !important;
-        padding: 14px !important;
-    }
-    body.admin-shell-body img,
-    body.admin-shell-body video {
-        max-width: 100% !important;
-    }
-    body.admin-shell-body .worker-profile-photo img {
-        width: min(130px, 42vw) !important;
-        height: auto !important;
-        aspect-ratio: 4 / 5 !important;
-        object-fit: cover !important;
-    }
     body.admin-shell-body .table-container,
     body.admin-shell-body .tablewrap {
         overflow-x: auto !important;
@@ -211,90 +197,131 @@
         min-width: 650px !important;
     }
 }
-@media screen and (max-width: 390px) {
-    body.admin-shell-body .main-content.admin-main,
-    body.admin-shell-body .admin-main {
-        padding-left: 10px !important;
-        padding-right: 10px !important;
-    }
-    body.admin-shell-body .stats,
-    body.admin-shell-body .cards,
-    body.admin-shell-body .dashboard-grid {
-        gap: 8px !important;
-    }
-    body.admin-shell-body .stat-card,
-    body.admin-shell-body .content-card {
-        padding: 11px !important;
-    }
-    body.admin-shell-body .mobile-brand-text small {
-        max-width: 190px !important;
-        font-size: 9px !important;
-    }
+
+/* Uniform, symmetric sidebar spacing */
+.admin-sidebar {
+    padding: 14px 12px !important;
+    gap: 4px !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin;
+}
+.admin-sidebar-brand {
+    padding-bottom: 10px !important;
+    margin-bottom: 4px !important;
+}
+.sidebar-heading {
+    padding: 6px 6px 10px !important;
+    margin-bottom: 4px !important;
+}
+.sidebar-heading h3 {
+    margin: 2px 0 0 !important;
+    font-size: 18px !important;
+}
+.sidebar-nav {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+}
+.sidebar-section-label {
+    margin: 12px 0 4px 8px !important;
+    padding: 0 !important;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+}
+.sidebar-section-label:first-child {
+    margin-top: 4px !important;
+}
+.sidebar-link {
+    padding: 8px 10px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+}
+.sidebar-link.active {
+    background: #ed7d22 !important;
+    color: #ffffff !important;
+    border-radius: 8px;
+}
+.sidebar-group {
+    margin: 0 !important;
+}
+.sidebar-group > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.sidebar-group > summary::-webkit-details-marker {
+    display: none;
+}
+.sidebar-caret {
+    font-size: 10px;
+    opacity: 0.7;
+    transition: transform .15s ease;
+}
+.sidebar-group[open] > summary .sidebar-caret {
+    transform: rotate(90deg);
+}
+.sidebar-nested {
+    display: flex;
+    flex-direction: column;
+    gap: 2px !important;
+    margin: 2px 0 4px 20px !important;
+    padding-left: 10px !important;
+    border-left: 2px solid #f28c28;
+}
+.sidebar-nested .sidebar-link {
+    padding: 6px 10px !important;
+    min-height: 30px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
+}
+.sidebar-nested .sidebar-link:hover {
+    color: #0f172a !important;
+}
+.sidebar-nested .sidebar-link.active {
+    background: #ed7d22 !important;
+    color: #ffffff !important;
+    border-radius: 6px;
+}
+.sidebar-nested-sub .sidebar-nested {
+    margin-left: 14px !important;
+}
+.sidebar-bottom {
+    margin-top: auto !important;
+    padding-top: 10px !important;
 }
 
-/* Final mobile profile-menu polish */
-@media screen and (max-width: 768px) {
-    body.admin-shell-body .mobile-profile-menu {
-        width: 154px !important;
-        min-width: 154px !important;
-        padding: 8px !important;
-        background: #ffffff !important;
-        border: 1px solid #e5eaf1 !important;
-        border-radius: 13px !important;
-        box-shadow: 0 10px 28px rgba(15, 42, 74, 0.16) !important;
-    }
-
-    body.admin-shell-body .mobile-profile-menu form {
-        display: block !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-
-    body.admin-shell-body .mobile-profile-menu .mobile-profile-logout {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 9px !important;
-        width: 100% !important;
-        min-height: 42px !important;
-        margin: 0 !important;
-        padding: 10px 12px !important;
-        color: #c83232 !important;
-        background: #fff5f5 !important;
-        border: 1px solid #f4d1d1 !important;
-        border-radius: 9px !important;
-        box-shadow: none !important;
-        font-family: inherit !important;
-        font-size: 14px !important;
-        font-weight: 700 !important;
-        line-height: 1.2 !important;
-        text-align: center !important;
-        white-space: nowrap !important;
-        cursor: pointer !important;
-        appearance: none !important;
-        -webkit-appearance: none !important;
-    }
-
-    body.admin-shell-body .mobile-profile-menu .mobile-profile-logout:hover,
-    body.admin-shell-body .mobile-profile-menu .mobile-profile-logout:focus-visible {
-        color: #b42323 !important;
-        background: #ffeded !important;
-        border-color: #eebbbb !important;
-        outline: none !important;
-    }
-
-    body.admin-shell-body .mobile-profile-menu .mobile-logout-icon {
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        font-size: 17px !important;
-        line-height: 1 !important;
-    }
+/* Make the "Is active" checkbox card compact on Add Party / master forms */
+.ef-field:has(input[type="checkbox"]) {
+    width: auto !important;
+    max-width: max-content !important;
+    min-width: 0 !important;
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 7px 14px !important;
+    justify-self: start !important;
+}
+.ef-field:has(input[type="checkbox"]) label {
+    margin: 0 !important;
+    white-space: nowrap !important;
+}
+.ef-field:has(input[type="checkbox"]) input[type="checkbox"] {
+    width: 15px !important;
+    height: 15px !important;
+    min-width: 15px !important;
+    max-width: 15px !important;
+    margin: 0 !important;
 }
 
 </style>
 
+    {% block extra_meta %}{% endblock %}
     {% block extra_css %}{% endblock %}
 </head>
 
@@ -313,61 +340,41 @@
 </div>
 
 <div class="shell">
-
-    <!-- PUBLIC / LOGIN HEADER -->
+    <a class="skip-link" href="#main-content">Skip to main content</a>
 
     {% if not user.is_authenticated %}
-
         <header class="topbar">
-
             <div class="brand">
                 <div class="logo">
-                    <img
-                        src="{% static 'images/indianoil_logo.jpg' %}"
-                        alt="IndianOil Logo"
-                        class="iocl-logo"
-                    >
+                    <img src="{% static 'images/indianoil_logo.jpg' %}" alt="IndianOil Logo" class="iocl-logo">
                 </div>
-
                 <div class="brand-info">
                     <b>IndianOil</b>
                     <small>Indane LPG Bottling Plant, Karnal</small>
                 </div>
             </div>
-
             <div class="header-right">
                 <div class="secure-indicator">
                     <span>●</span>
                     <span>Secure Gate Pass Portal</span>
                 </div>
             </div>
-
         </header>
-
     {% endif %}
-
-
-    <!-- AUTHENTICATED MAIN LAYOUT -->
 
     {% if user.is_authenticated %}
         {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'EMPLOYEE' or user.role == 'VENDOR' %}
-
             <div class="admin-layout">
 
-                <!-- MOBILE HEADER: shown only on small screens -->
                 <header class="mobile-app-header">
-                    {% if user.role == 'VENDOR' %}
-                        <a href="{% url 'vendor_dashboard' %}" class="mobile-brand">
-                    {% elif user.role == 'EMPLOYEE' and not user.is_superuser %}
+                    {% if user.is_superuser or user.role == 'ADMIN' %}
+                        <a href="{% url 'admin_dashboard' %}" class="mobile-brand">
+                    {% elif user.role == 'EMPLOYEE' %}
                         <a href="{% url 'employee_dashboard' %}" class="mobile-brand">
                     {% else %}
-                        <a href="{% url 'admin_dashboard' %}" class="mobile-brand">
+                        <a href="{% url 'vendor_dashboard' %}" class="mobile-brand">
                     {% endif %}
-                        <img
-                            src="{% static 'images/indianoil_logo.jpg' %}"
-                            alt="IndianOil"
-                            class="mobile-brand-logo"
-                        >
+                        <img src="{% static 'images/indianoil_logo.jpg' %}" alt="IndianOil" class="mobile-brand-logo">
                         <span class="mobile-brand-text">
                             <strong>IndianOil</strong>
                             <small>Indane LPG Bottling Plant, Karnal</small>
@@ -375,17 +382,9 @@
                     </a>
 
                     <div class="mobile-profile">
-                        <button
-                            type="button"
-                            class="mobile-profile-trigger"
-                            id="mobileProfileTrigger"
-                            aria-label="Open profile menu"
-                            aria-expanded="false"
-                            aria-controls="mobileProfileMenu"
-                        >
+                        <button type="button" class="mobile-profile-trigger" id="mobileProfileTrigger" aria-label="Open account menu" aria-expanded="false" aria-controls="mobileProfileMenu">
                             {{ user.full_name|default:user.email|first|upper }}
                         </button>
-
                         <div class="mobile-profile-menu" id="mobileProfileMenu" hidden>
                             <form method="POST" action="{% url 'logout' %}">
                                 {% csrf_token %}
@@ -398,208 +397,313 @@
                     </div>
                 </header>
 
-                <!-- LEFT SIDEBAR -->
-
                 <aside class="admin-sidebar">
-
-                    <!-- INDIANOIL BRAND -->
-
-                    {% if user.role == 'VENDOR' %}
-
-                        <a href="{% url 'vendor_dashboard' %}"
-                           class="admin-sidebar-brand">
-
-                    {% elif user.role == 'EMPLOYEE' and not user.is_superuser %}
-
-                        <a href="{% url 'employee_dashboard' %}"
-                           class="admin-sidebar-brand">
-
+                    {% if user.is_superuser or user.role == 'ADMIN' %}
+                        <a href="{% url 'admin_dashboard' %}" class="admin-sidebar-brand">
+                    {% elif user.role == 'EMPLOYEE' %}
+                        <a href="{% url 'employee_dashboard' %}" class="admin-sidebar-brand">
                     {% else %}
-
-                        <a href="{% url 'admin_dashboard' %}"
-                           class="admin-sidebar-brand">
-
+                        <a href="{% url 'vendor_dashboard' %}" class="admin-sidebar-brand">
                     {% endif %}
-
-                            <img
-                                src="{% static 'images/indianoil_logo.jpg' %}"
-                                alt="IndianOil Logo"
-                                class="admin-sidebar-logo"
-                            >
-
+                            <img src="{% static 'images/indianoil_logo.jpg' %}" alt="IndianOil Logo" class="admin-sidebar-logo">
                             <div class="admin-sidebar-brand-info">
                                 <strong>IndianOil</strong>
                                 <small>Indane LPG Bottling Plant, Karnal</small>
                             </div>
-
                         </a>
 
-
-                    <!-- ADMIN SIDEBAR -->
-
                     {% if user.is_superuser or user.role == 'ADMIN' %}
-
                         <div class="sidebar-heading">
-                            <span class="sidebar-eyebrow">
-                                PLANT MANAGEMENT
-                            </span>
-
+                            <span class="sidebar-eyebrow">E-SAFEPASS</span>
                             <h3>Administration</h3>
                         </div>
 
                         <nav class="sidebar-nav">
-
+                            <div class="sidebar-section-label">HOME</div>
                             <a href="{% url 'admin_dashboard' %}"
-                               class="sidebar-link">
-                                <span class="sidebar-icon">⌂</span>
+                               class="sidebar-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}">
+                                <span class="sidebar-icon">🖥</span>
                                 <span>Dashboard</span>
                             </a>
 
-                            <div class="sidebar-section-label">
-                                MANAGEMENT
-                            </div>
+                            <div class="sidebar-section-label">TRANSACTIONS</div>
+                            <details class="sidebar-group" {% if request.resolver_match.url_name in 'card_list,admin_worker_create,admin_application_list' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">🪪</span> CARD</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <details class="sidebar-group sidebar-nested-sub" {% if request.GET.group == 'driver-helper' or request.resolver_match.kwargs.card_group == 'driver-helper' %}open{% endif %}>
+                                        <summary class="sidebar-link {% if request.resolver_match.kwargs.card_group == 'driver-helper' %}active{% endif %}">
+                                            <span>Driver / Helper</span>
+                                            <span class="sidebar-caret">▶</span>
+                                        </summary>
+                                        <div class="sidebar-nested">
+                                            <a href="{% url 'admin_worker_create' %}?group=driver-helper"
+                                               class="sidebar-link {% if request.resolver_match.url_name == 'admin_worker_create' and request.GET.group == 'driver-helper' %}active{% endif %}">
+                                                <span>Create</span>
+                                            </a>
+                                            <a href="{% url 'card_list' card_group='driver-helper' %}"
+                                               class="sidebar-link {% if request.resolver_match.url_name == 'card_list' and request.resolver_match.kwargs.card_group == 'driver-helper' %}active{% endif %}">
+                                                <span>List</span>
+                                            </a>
+                                        </div>
+                                    </details>
 
-                            <a href="{% url 'admin_vendor_list' %}"
-                               class="sidebar-link">
-                                <span class="sidebar-icon">▣</span>
-                                <span>Vendors</span>
-                            </a>
+                                    <details class="sidebar-group sidebar-nested-sub" {% if request.GET.group == 'contract-worker' or request.resolver_match.kwargs.card_group == 'contract-worker' %}open{% endif %}>
+                                        <summary class="sidebar-link {% if request.resolver_match.kwargs.card_group == 'contract-worker' %}active{% endif %}">
+                                            <span>Contract Worker / Guard</span>
+                                            <span class="sidebar-caret">▶</span>
+                                        </summary>
+                                        <div class="sidebar-nested">
+                                            <a href="{% url 'admin_worker_create' %}?group=contract-worker"
+                                               class="sidebar-link {% if request.resolver_match.url_name == 'admin_worker_create' and request.GET.group == 'contract-worker' %}active{% endif %}">
+                                                <span>Create</span>
+                                            </a>
+                                            <a href="{% url 'card_list' card_group='contract-worker' %}"
+                                               class="sidebar-link {% if request.resolver_match.url_name == 'card_list' and request.resolver_match.kwargs.card_group == 'contract-worker' %}active{% endif %}">
+                                                <span>List</span>
+                                            </a>
+                                        </div>
+                                    </details>
 
-                            <a href="{% url 'admin_employee_list' %}"
-                               class="sidebar-link">
-                                <span class="sidebar-icon">♙</span>
-                                <span>Employees</span>
-                            </a>
+                                    <a href="{% url 'admin_application_list' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'admin_application_list' %}active{% endif %}">
+                                        <span>Applications</span>
+                                    </a>
+                                </div>
+                            </details>
 
-                            <div class="sidebar-section-label">
-                                REPORTS
-                            </div>
+                            <details class="sidebar-group" {% if request.resolver_match.url_name == 'operations_reports' %}open{% endif %}>
+                                <summary class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' %}active{% endif %}">
+                                    <span><span class="sidebar-icon">📄</span> REPORT</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'operations_reports' %}?report=party_master"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'party_master' %}active{% endif %}">
+                                        <span>Party Master Report</span>
+                                    </a>
+                                    <a href="{% url 'operations_reports' %}?report=tt_master"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'tt_master' %}active{% endif %}">
+                                        <span>TT Master Report</span>
+                                    </a>
+                                    <a href="{% url 'operations_reports' %}?report=driver_helper_ledger"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'driver_helper_ledger' %}active{% endif %}">
+                                        <span>Driver / Helper Ledger</span>
+                                    </a>
+                                    <a href="{% url 'operations_reports' %}?report=contract_guard_ledger"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'contract_guard_ledger' %}active{% endif %}">
+                                        <span>Contract Worker / Guard Ledger</span>
+                                    </a>
+                                    <a href="{% url 'operations_reports' %}?report=contract_training"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'contract_training' %}active{% endif %}">
+                                        <span>Contract Worker Training Report</span>
+                                    </a>
+                                    <a href="{% url 'operations_reports' %}?report=blacklist_report"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'blacklist_report' %}active{% endif %}">
+                                        <span>Blacklist Report</span>
+                                    </a>
+                                    <a href="{% url 'operations_reports' %}?report=suspension_report"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'suspension_report' %}active{% endif %}">
+                                        <span>Suspension Report</span>
+                                    </a>
+                                </div>
+                            </details>
 
-                            <!-- MIS / REPORTS NAVIGATION CAN BE ADDED HERE -->
+                            <div class="sidebar-section-label">BLACKLIST / SUSPEND</div>
+                            <details class="sidebar-group" {% if request.resolver_match.url_name == 'restriction_list' and request.resolver_match.kwargs.restriction_type == 'blacklist' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">📄</span> Blacklist</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'restriction_list' restriction_type='blacklist' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'restriction_list' and request.resolver_match.kwargs.restriction_type == 'blacklist' %}active{% endif %}">
+                                        <span>Blacklist</span>
+                                    </a>
+                                </div>
+                            </details>
 
+                            <details class="sidebar-group" {% if request.resolver_match.url_name == 'restriction_list' and request.resolver_match.kwargs.restriction_type == 'suspension' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">📄</span> Suspend</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'restriction_create' restriction_type='suspension' %}" class="sidebar-link"><span>Create</span></a>
+                                    <a href="{% url 'restriction_list' restriction_type='suspension' %}" class="sidebar-link"><span>List</span></a>
+                                </div>
+                            </details>
+
+                            <div class="sidebar-section-label">MASTER</div>
+                            <details class="sidebar-group" {% if request.resolver_match.url_name in 'party_list,party_add,party_edit,party_detail' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">👥</span> Party</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'party_add' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'party_add' %}active{% endif %}">
+                                        <span>Create</span>
+                                    </a>
+                                    <a href="{% url 'party_list' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'party_list' %}active{% endif %}">
+                                        <span>List</span>
+                                    </a>
+                                </div>
+                            </details>
+
+                            <details class="sidebar-group" {% if request.resolver_match.url_name in 'tt_list,tt_add,tt_edit' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">🚗</span> TT</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'tt_add' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'tt_add' %}active{% endif %}">
+                                        <span>Create</span>
+                                    </a>
+                                    <a href="{% url 'tt_list' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'tt_list' %}active{% endif %}">
+                                        <span>List</span>
+                                    </a>
+                                </div>
+                            </details>
+
+                            <details class="sidebar-group" {% if request.resolver_match.url_name in 'entity_list,entity_add,entity_edit' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">🛠</span> Entity</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'entity_add' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'entity_add' %}active{% endif %}">
+                                        <span>Create</span>
+                                    </a>
+                                    <a href="{% url 'entity_list' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'entity_list' %}active{% endif %}">
+                                        <span>List</span>
+                                    </a>
+                                </div>
+                            </details>
+
+                            <details class="sidebar-group" {% if request.resolver_match.url_name in 'users_hub,admin_vendor_list,admin_employee_list' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">👤</span> Users</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'admin_employee_create' %}" class="sidebar-link"><span>Create Officer</span></a>
+                                    <a href="{% url 'admin_vendor_create' %}" class="sidebar-link"><span>Create Vendor</span></a>
+                                    <a href="{% url 'users_hub' %}" class="sidebar-link"><span>List Users</span></a>
+                                </div>
+                            </details>
                         </nav>
 
-
-                    <!-- EMPLOYEE SIDEBAR -->
-
                     {% elif user.role == 'EMPLOYEE' %}
-
                         <div class="sidebar-heading">
-                            <span class="sidebar-eyebrow">
-                                PLANT MANAGEMENT
-                            </span>
-
+                            <span class="sidebar-eyebrow">PLANT MANAGEMENT</span>
                             <h3>Officer Panel</h3>
                         </div>
-
                         <nav class="sidebar-nav">
-
+                            <div class="sidebar-section-label">HOME</div>
                             <a href="{% url 'employee_dashboard' %}"
-                               class="sidebar-link">
+                               class="sidebar-link {% if request.resolver_match.url_name == 'employee_dashboard' %}active{% endif %}">
                                 <span class="sidebar-icon">⌂</span>
                                 <span>Dashboard</span>
                             </a>
 
-                            <div class="sidebar-section-label">
-                                APPLICATIONS
-                            </div>
-
+                            <div class="sidebar-section-label">APPLICATIONS</div>
                             <a href="{% url 'employee_applications' %}"
-                               class="sidebar-link">
+                               class="sidebar-link {% if request.resolver_match.url_name == 'employee_applications' %}active{% endif %}">
                                 <span class="sidebar-icon">▣</span>
                                 <span>Assigned Applications</span>
                             </a>
 
+                            <div class="sidebar-section-label">BLACKLIST / SUSPEND</div>
+                            <details class="sidebar-group" {% if request.resolver_match.url_name == 'restriction_list' and request.resolver_match.kwargs.restriction_type == 'blacklist' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">📄</span> Blacklist</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'restriction_list' restriction_type='blacklist' %}"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'restriction_list' and request.resolver_match.kwargs.restriction_type == 'blacklist' %}active{% endif %}">
+                                        <span>Blacklist</span>
+                                    </a>
+                                </div>
+                            </details>
+
+                            <div class="sidebar-section-label">REPORTS</div>
+                            <details class="sidebar-group" {% if request.resolver_match.url_name == 'operations_reports' %}open{% endif %}>
+                                <summary class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' %}active{% endif %}">
+                                    <span><span class="sidebar-icon">📊</span> Generate Report</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'operations_reports' %}?report=driver_helper_ledger&generate=1" class="sidebar-link"><span>Driver / Helper Ledger</span></a>
+                                    <a href="{% url 'operations_reports' %}?report=contract_guard_ledger&generate=1" class="sidebar-link"><span>Contract Worker / Guard Ledger</span></a>
+                                    <a href="{% url 'operations_reports' %}?report=contract_training&generate=1" class="sidebar-link"><span>Contract Worker Training Report</span></a>
+                                </div>
+                            </details>
                         </nav>
-
-
-                    <!-- VENDOR SIDEBAR -->
 
                     {% elif user.role == 'VENDOR' %}
-
                         <div class="sidebar-heading">
-                            <span class="sidebar-eyebrow">
-                                VENDOR WORKSPACE
-                            </span>
-
+                            <span class="sidebar-eyebrow">VENDOR WORKSPACE</span>
                             <h3>Vendor Panel</h3>
                         </div>
-
                         <nav class="sidebar-nav">
-
-                            <!-- DASHBOARD -->
-
+                            <div class="sidebar-section-label">HOME</div>
                             <a href="{% url 'vendor_dashboard' %}"
-                               class="sidebar-link">
-
+                               class="sidebar-link {% if request.resolver_match.url_name == 'vendor_dashboard' %}active{% endif %}">
                                 <span class="sidebar-icon">⌂</span>
                                 <span>Dashboard</span>
-
                             </a>
 
+                            <div class="sidebar-section-label">TT MANAGEMENT</div>
+                            <details class="sidebar-group" {% if request.resolver_match.url_name in 'tt_list,tt_add,tt_edit' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">▰</span> My TT / Trucks</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'tt_add' %}" class="sidebar-link"><span>Create</span></a>
+                                    <a href="{% url 'tt_list' %}" class="sidebar-link"><span>List</span></a>
+                                </div>
+                            </details>
 
-                            <!-- WORKER MANAGEMENT -->
+                            <div class="sidebar-section-label">APPLY FOR PASS</div>
+                            <details class="sidebar-group" {% if request.GET.group == 'driver-helper' or request.resolver_match.kwargs.card_group == 'driver-helper' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">🚚</span> Driver / Helper Pass</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'vendor_worker_apply_pass' %}?group=driver-helper" class="sidebar-link"><span>Create</span></a>
+                                    <a href="{% url 'card_list' card_group='driver-helper' %}" class="sidebar-link"><span>List</span></a>
+                                </div>
+                            </details>
 
-                            <div class="sidebar-section-label">
-                                WORKER MANAGEMENT
-                            </div>
-
-                            <!-- COMBINED WORKER REGISTRATION AND PASS APPLICATION -->
-
-                            <a href="{% url 'vendor_worker_apply_pass' %}"
-                               class="sidebar-link">
-
-                                <span class="sidebar-icon">＋</span>
-                                <span>Add Worker / Apply for Pass</span>
-
-                            </a>
-
-
-                            <!-- ALL WORKERS -->
-
-                            <a href="{% url 'vendor_worker_list' %}"
-                               class="sidebar-link">
-
-                                <span class="sidebar-icon">♙</span>
-                                <span>All Workers</span>
-
-                            </a>
-
-
-                            <!-- GATE PASS HISTORY -->
-
-                            <div class="sidebar-section-label">
-                                GATE PASS
-                            </div>
-
-                            <a href="{% url 'vendor_application_list' %}"
-                               class="sidebar-link">
-
-                                <span class="sidebar-icon">▣</span>
-                                <span>Gate Pass History</span>
-
-                            </a>
-
+                            <details class="sidebar-group" {% if request.GET.group == 'contract-worker' or request.resolver_match.kwargs.card_group == 'contract-worker' %}open{% endif %}>
+                                <summary class="sidebar-link">
+                                    <span><span class="sidebar-icon">👷</span> Contract Worker / Guard</span>
+                                    <span class="sidebar-caret">▶</span>
+                                </summary>
+                                <div class="sidebar-nested">
+                                    <a href="{% url 'vendor_worker_apply_pass' %}?group=contract-worker" class="sidebar-link"><span>Create</span></a>
+                                    <a href="{% url 'card_list' card_group='contract-worker' %}" class="sidebar-link"><span>List</span></a>
+                                </div>
+                            </details>
                         </nav>
-
                     {% endif %}
 
-
-                    <!-- SIDEBAR USER INFORMATION -->
-
                     <div class="sidebar-bottom">
-
                         <div class="sidebar-user">
-
-                            <div class="sidebar-user-avatar">
-                                {{ user.full_name|first|upper }}
-                            </div>
-
+                            <div class="sidebar-user-avatar">{{ user.full_name|first|upper }}</div>
                             <div>
-                                <strong>
-                                    {{ user.full_name }}
-                                </strong>
-
+                                <strong>{{ user.full_name }}</strong>
                                 <small>
                                     {% if user.is_superuser %}
                                         Super Administrator
@@ -612,76 +716,33 @@
                                     {% endif %}
                                 </small>
                             </div>
-
                         </div>
-
-
-                        <!-- SIGN OUT -->
-
                         <form method="POST" action="{% url 'logout' %}">
                             {% csrf_token %}
-
-                            <button type="submit" class="sidebar-logout">
-                                ⇥ &nbsp; Sign Out
-                            </button>
+                            <button type="submit" class="sidebar-logout">⇥   Sign Out</button>
                         </form>
-
                     </div>
-
                 </aside>
 
-
-                <!-- ADMIN / EMPLOYEE / VENDOR MAIN CONTENT -->
-
-                <main class="main-content admin-main">
-
+                <main class="main-content admin-main" id="main-content">
         {% else %}
-
-            <!-- OTHER AUTHENTICATED USER CONTENT -->
-
-            <main class="main-content">
-
+            <main class="main-content" id="main-content">
         {% endif %}
-
     {% else %}
-
-        <!-- PUBLIC / LOGIN / REGISTRATION CONTENT -->
-
-        <main class="main-content">
-
+        <main class="main-content" id="main-content">
     {% endif %}
-
-
-    <!-- DJANGO MESSAGES -->
 
     {% if messages %}
-
-        <div class="messages-container">
-
+        <div class="messages-container" role="status" aria-live="polite">
             {% for message in messages %}
-
-                <div class="alert {{ message.tags }}">
-                    {{ message }}
-                </div>
-
+                <div class="alert {{ message.tags }}">{{ message }}</div>
             {% endfor %}
-
         </div>
-
     {% endif %}
-
-
-    <!-- PAGE CONTENT -->
 
     {% block content %}{% endblock %}
 
-
-    <!-- CLOSE MAIN CONTENT -->
-
     </main>
-
-
-    <!-- CLOSE AUTHENTICATED LAYOUT -->
 
     {% if user.is_authenticated %}
         {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'EMPLOYEE' or user.role == 'VENDOR' %}
@@ -689,61 +750,42 @@
         {% endif %}
     {% endif %}
 
-
-    <!-- SHARED FOOTER -->
-
     <footer class="footer">
-
         <div class="footer-left">
             <span>© {% now "Y" %} IndianOil Corporation Limited</span>
         </div>
-
         <div class="footer-right">
             <span>Indane LPG Bottling Plant, Karnal</span>
             <span class="footer-separator">|</span>
             <span>Authorized Access Only</span>
         </div>
-
     </footer>
-
 </div>
-
 
 <script>
 (function () {
     const trigger = document.getElementById("mobileProfileTrigger");
     const menu = document.getElementById("mobileProfileMenu");
-
     if (!trigger || !menu) return;
-
     function closeMenu() {
         menu.hidden = true;
         trigger.setAttribute("aria-expanded", "false");
     }
-
     trigger.addEventListener("click", function (event) {
         event.stopPropagation();
         const isOpen = !menu.hidden;
         menu.hidden = isOpen;
         trigger.setAttribute("aria-expanded", String(!isOpen));
     });
-
-    menu.addEventListener("click", function (event) {
-        event.stopPropagation();
-    });
-
+    menu.addEventListener("click", function (event) { event.stopPropagation(); });
     document.addEventListener("click", closeMenu);
-
     document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") {
-            closeMenu();
-            trigger.focus();
-        }
+        if (event.key === "Escape") { closeMenu(); trigger.focus(); }
     });
 })();
 </script>
 
+<script src="{% static 'js/webcam_upload.js' %}"></script>
 {% block extra_js %}{% endblock %}
-
 </body>
 </html>

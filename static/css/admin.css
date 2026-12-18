@@ -294,7 +294,10 @@ body.admin-shell-body .admin-main .table-container {
 }
 
 body.admin-shell-body .admin-main .dashboard-actions {
-    display: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
 }
 
 /* ---------- Footer: separate row below the workspace ---------- */
@@ -740,3 +743,204 @@ body.admin-shell-body .admin-sidebar::-webkit-scrollbar-thumb:hover {
         grid-column: auto;
     }
 }
+
+/* =========================================================
+   FINAL ADMIN / EMPLOYEE / VENDOR WORKSPACE POLISH
+   Preserves the existing layout and template class names.
+   ========================================================= */
+
+/* Sidebar navigation: keyboard access and current-page clarity */
+body.admin-shell-body .sidebar-link:focus-visible {
+    outline: 3px solid rgba(244, 119, 33, .65);
+    outline-offset: 2px;
+}
+body.admin-shell-body .sidebar-link[aria-current="page"] {
+    color: #07539b;
+    background: #e8f2fc;
+    box-shadow: inset 3px 0 #07539b;
+}
+
+/* Ensure dashboard actions remain available and wrap cleanly. */
+body.admin-shell-body .admin-main .dashboard-actions > * {
+    max-width: 100%;
+}
+
+/* Prevent wide content from stretching the workspace. */
+body.admin-shell-body .admin-main > *,
+body.admin-shell-body .admin-main .content,
+body.admin-shell-body .admin-main .content-card,
+body.admin-shell-body .admin-main .profile-card,
+body.admin-shell-body .admin-main .status,
+body.admin-shell-body .admin-main .application-detail-page {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Consistent focus and disabled states in role-specific panels. */
+body.admin-shell-body :where(
+    .sidebar-logout,
+    .mobile-profile-trigger,
+    .mobile-profile-logout,
+    .secondary-button,
+    .filter-actions a,
+    .filter-actions button
+):focus-visible {
+    outline: 3px solid rgba(244, 119, 33, .65);
+    outline-offset: 2px;
+}
+body.admin-shell-body button:disabled,
+body.admin-shell-body input:disabled,
+body.admin-shell-body select:disabled,
+body.admin-shell-body textarea:disabled {
+    cursor: not-allowed;
+    opacity: .65;
+}
+
+/* Application detail pages and review panels */
+body.admin-shell-body .application-detail-page,
+body.admin-shell-body .application-detail-page > * {
+    min-width: 0;
+}
+body.admin-shell-body .application-status-card {
+    overflow-wrap: anywhere;
+}
+body.admin-shell-body .review-remarks,
+body.admin-shell-body .previous-remarks,
+body.admin-shell-body .document-note {
+    overflow-wrap: anywhere;
+}
+
+/* Tables remain scrollable rather than compressing important columns. */
+body.admin-shell-body .admin-main .table-container,
+body.admin-shell-body .admin-main .tablewrap,
+body.admin-shell-body .admin-main .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+body.admin-shell-body .admin-main table {
+    max-width: 100%;
+}
+
+/* Tablet layout: allow the compact navigation row to wrap naturally. */
+@media (max-width: 850px) {
+    body.admin-shell-body .sidebar-nav {
+        align-items: stretch;
+    }
+
+    body.admin-shell-body .sidebar-link {
+        min-height: 42px;
+        overflow-wrap: anywhere;
+    }
+
+    body.admin-shell-body .admin-main .dashboard-actions {
+        display: flex;
+        flex-wrap: wrap;
+    }
+}
+
+/* Small screens: keep the mobile header supplied by base.html in control.
+   The base template hides the desktop sidebar at this breakpoint. */
+@media (max-width: 768px) {
+    body.admin-shell-body .admin-main {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    body.admin-shell-body .application-filter-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.admin-shell-body .filter-actions {
+        width: 100%;
+    }
+
+    body.admin-shell-body .filter-actions > * {
+        flex: 1 1 120px;
+    }
+
+    body.admin-shell-body .application-status-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+/* Narrow phones */
+@media (max-width: 420px) {
+    body.admin-shell-body .admin-main {
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+
+    body.admin-shell-body .application-detail-page .content {
+        padding: 15px;
+    }
+
+    body.admin-shell-body .application-detail-page th,
+    body.admin-shell-body .application-detail-page td {
+        padding: 11px 12px;
+    }
+}
+
+/* Respect reduced-motion preferences in the workspace. */
+@media (prefers-reduced-motion: reduce) {
+    body.admin-shell-body *,
+    body.admin-shell-body *::before,
+    body.admin-shell-body *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+/* Print only the page content, not the portal navigation. */
+@media print {
+    body.admin-shell-body,
+    body.admin-shell-body .shell,
+    body.admin-shell-body .admin-layout {
+        display: block !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+    }
+
+    body.admin-shell-body .admin-sidebar,
+    body.admin-shell-body .mobile-app-header,
+    body.admin-shell-body .footer,
+    body.admin-shell-body .messages-container {
+        display: none !important;
+    }
+
+    body.admin-shell-body .admin-main {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+}
+
+/* E-SafePass operations workspace — master data and transaction modules */
+.portal-page{max-width:1600px;margin:0 auto;padding:4px 2px 34px;color:#253447}
+.page-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:4px 0 22px}
+.page-heading h1{font-size:27px;line-height:1.2;margin:5px 0 6px;color:#263746;font-weight:800}
+.page-heading p{margin:0;color:#778392;font-size:13px}
+.eyebrow{font-size:10px;letter-spacing:1.2px;color:#e77b00;font-weight:900}
+.panel{background:#fff;border:1px solid #e7ebef;border-radius:9px;padding:20px;margin:0 0 18px;box-shadow:0 3px 12px rgba(20,43,67,.045)}
+.panel h2{font-size:17px;margin:0 0 15px;color:#164e7d}
+.panel-title{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px}.panel-title h2{margin:0}.panel-title p{margin:5px 0 0;color:#7d8995;font-size:12px}
+.btn-primary,.btn-light{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:6px;padding:10px 15px;font-weight:800;font-size:12px;text-decoration:none;cursor:pointer}
+.btn-primary{background:#075a9c;color:#fff}.btn-primary:hover{background:#064a80;color:#fff}.btn-light{background:#f2f5f8;color:#34465a;border:1px solid #e1e7ed}
+.filter-bar{display:flex;gap:9px;align-items:center;margin:0 0 16px;background:#fff;padding:12px;border:1px solid #e7ebef;border-radius:8px}
+.filter-bar input,.filter-bar select{min-width:220px;flex:1}
+.portal-page input:not([type=checkbox]):not([type=radio]),.portal-page select,.portal-page textarea{width:100%;min-height:39px;border:1px solid #d9e0e7;border-radius:5px;padding:9px 11px;background:#fff;color:#273849;font:inherit;font-size:13px;box-sizing:border-box}
+.portal-page textarea{min-height:85px}.portal-page input:focus,.portal-page select:focus,.portal-page textarea:focus{outline:2px solid rgba(230,126,20,.18);border-color:#e88416}
+.table-scroll{width:100%;overflow-x:auto}.data-table{width:100%;border-collapse:collapse;font-size:12px;min-width:850px}.data-table th{background:#f4f6f8;color:#586575;text-transform:uppercase;font-size:10px;letter-spacing:.4px;text-align:left;padding:12px 11px;white-space:nowrap}.data-table td{padding:12px 11px;border-top:1px solid #edf0f3;color:#596777;vertical-align:middle}.data-table td b{color:#14588d}.data-table td small{display:block;color:#8a95a1;margin-top:3px}.data-table a,.link-button{color:#075a9c;font-weight:800;text-decoration:none;font-size:11px}.actions{white-space:nowrap}.actions form{display:inline}.link-button{border:0;background:none;padding:4px 7px;cursor:pointer}.status-pill{display:inline-block;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:800}.status-pill.active{background:#e6f7ef;color:#16865a}.status-pill.inactive{background:#fff0ed;color:#c34d42}.empty-state{text-align:center;padding:28px!important;color:#8994a0!important}
+.form-panel{padding:22px}.form-section-title{background:#f18a16;color:#fff!important;padding:10px 13px;border-radius:4px;font-size:13px!important;margin:3px 0 16px!important;letter-spacing:.2px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px}.form-field{min-width:0;display:flex;flex-direction:column;gap:6px}.form-field label{font-size:12px;font-weight:800;color:#435365}.form-field small{font-size:10px;color:#84909b}.form-field .field-error,.field-error{color:#c43d35}.required{color:#dc5d35;margin-left:3px}.full-field{grid-column:1/-1}.checkbox-field{flex-direction:row;align-items:center}.form-actions{display:flex;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid #edf0f3}.form-errors{padding:10px 12px;background:#fff1ef;color:#b33c31;border-radius:5px;margin-bottom:15px}.narrow-page{max-width:1100px}.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}.metric{background:#fff;border:1px solid #e7ebef;border-radius:8px;padding:15px}.metric small{display:block;color:#788594;font-size:11px}.metric strong{display:block;font-size:23px;color:#15578b;margin-top:5px}.detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.detail-grid small{display:block;color:#85909b;font-size:11px;margin-bottom:4px}.detail-grid b{font-size:13px;color:#35485b;overflow-wrap:anywhere}.aadhaar-panel{border-top:3px solid #ef8b18}.aadhaar-panel h2{margin-bottom:12px}.aadhaar-row{display:flex;gap:10px}.aadhaar-row input{max-width:420px}.help-line{font-size:11px;color:#7b8794;margin:9px 0 0}.portal-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:4px 0 15px}.portal-stat{display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid #e7ebef;border-top:3px solid #1474b8;border-radius:7px;padding:14px;text-decoration:none;box-shadow:0 3px 12px rgba(20,43,67,.04)}.portal-stat:nth-child(4n+2){border-top-color:#e98b25}.portal-stat:nth-child(4n+3){border-top-color:#159c70}.portal-stat:nth-child(4n){border-top-color:#8064b4}.portal-stat small{color:#788594;font-size:11px;font-weight:700}.portal-stat strong{font-size:25px;color:#174f7c}.portal-stat span{font-size:10px;color:#0872b6;font-weight:800}.portal-quick-links{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.portal-quick-links a{background:#fff;border:1px solid #e5e9ee;color:#075a9c;text-decoration:none;padding:9px 12px;border-radius:5px;font-size:11px;font-weight:800}
+@media(max-width:900px){.portal-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.page-heading{align-items:flex-start;flex-direction:column}.page-heading h1{font-size:23px}.form-grid,.stat-grid,.detail-grid{grid-template-columns:1fr}.filter-bar{flex-wrap:wrap}.filter-bar input,.filter-bar select{min-width:100%}.aadhaar-row{flex-direction:column}.portal-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:14px}.form-panel{padding:14px}}

@@ -1,86 +1,287 @@
-
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Admin Dashboard | IOCL Karnal{% endblock %}
+{% block title %}Admin Dashboard | E-SafePass{% endblock %}
 
 {% block content %}
-
 <section class="dash admin-dashboard">
 
-    <!-- DASHBOARD HEADER -->
-    <div class="dashhead admin-dashhead">
+    <!-- TOP BAR HEADER -->
+    <div class="dashhead admin-dashhead" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
-            <span class="orange">ADMINISTRATION</span>
-
-            <h1>Admin Dashboard</h1>
-
-            <p>
-                Overview – IOCL Indane LPG Bottling Plant, Karnal.
-            </p>
+            <span class="orange">E-SAFEPASS ADMINISTRATION</span>
+            <h1>Operations Dashboard</h1>
+            <p>Live overview of Driver/Helper cards, Contract Worker/Guard cards, Renewals, Blacklist, and Vendors.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="{% url 'admin_worker_create' %}" class="admin-section-button" style="background:#ed7d22;">＋ Apply for Pass (Aadhaar)</a>
+            <a href="{% url 'party_add' %}" class="admin-section-button">＋ Add Party</a>
+            <a href="{% url 'tt_add' %}" class="admin-section-button">＋ Add TT</a>
         </div>
     </div>
 
-    <!-- VENDOR STATISTICS -->
-    <div class="admin-vendor-stats">
+    <!-- 9 COLOR-CODED KPI CARDS (3x3 E-SafePass Grid) -->
+    <div class="esafe-kpi-grid">
+        <!-- Row 1: Driver / Helper -->
+        <a href="{% url 'card_list' card_group='driver-helper' %}" class="esafe-kpi kpi-blue">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">🚚</span>
+                <div class="esafe-kpi-title">Driver / Helper</div>
+                <div class="esafe-kpi-sub">Total</div>
+            </div>
+            <div class="esafe-kpi-num">{{ driver_helper_total|default:0 }}</div>
+        </a>
 
-        <article class="admin-stat-card admin-stat-blue">
-            <span class="admin-stat-icon">01</span>
-            <small>Total Vendors</small>
-            <b>{{ total_vendors }}</b>
-        </article>
+        <a href="{% url 'card_list' card_group='driver-helper' %}?card_type=LIMITED" class="esafe-kpi kpi-green">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">🪪</span>
+                <div class="esafe-kpi-title">Limited (PER)</div>
+                <div class="esafe-kpi-sub">Cards</div>
+            </div>
+            <div class="esafe-kpi-num">{{ driver_helper_limited_per|default:0 }}</div>
+        </a>
 
-        <article class="admin-stat-card admin-stat-orange">
-            <span class="admin-stat-icon">02</span>
-            <small>Pending Verification</small>
-            <b>{{ pending_vendors }}</b>
-        </article>
+        <a href="{% url 'card_list' card_group='driver-helper' %}?card_type=TEMPORARY" class="esafe-kpi kpi-cyan">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">⏱</span>
+                <div class="esafe-kpi-title">Temporary</div>
+                <div class="esafe-kpi-sub">Driver / Helper Cards</div>
+            </div>
+            <div class="esafe-kpi-num">{{ driver_helper_temp|default:0 }}</div>
+        </a>
 
-        <article class="admin-stat-card admin-stat-green">
-            <span class="admin-stat-icon">03</span>
-            <small>Active Vendors</small>
-            <b>{{ active_vendors }}</b>
-        </article>
+        <!-- Row 2: Contract Worker / Guard -->
+        <a href="{% url 'card_list' card_group='contract-worker' %}" class="esafe-kpi kpi-slate">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">👷</span>
+                <div class="esafe-kpi-title">Contract Worker / Guard</div>
+                <div class="esafe-kpi-sub">Total</div>
+            </div>
+            <div class="esafe-kpi-num">{{ contract_worker_total|default:0 }}</div>
+        </a>
 
-        <article class="admin-stat-card admin-stat-red">
-            <span class="admin-stat-icon">04</span>
-            <small>Rejected</small>
-            <b>{{ rejected_vendors }}</b>
-        </article>
+        <a href="{% url 'card_list' card_group='contract-worker' %}?card_type=PERMANENT" class="esafe-kpi kpi-green">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">🪪</span>
+                <div class="esafe-kpi-title">Permanent</div>
+                <div class="esafe-kpi-sub">Cards</div>
+            </div>
+            <div class="esafe-kpi-num">{{ contract_worker_permanent|default:0 }}</div>
+        </a>
 
-        <article class="admin-stat-card admin-stat-purple">
-            <span class="admin-stat-icon">05</span>
-            <small>Needs Correction</small>
-            <b>{{ correction_vendors }}</b>
-        </article>
+        <a href="{% url 'card_list' card_group='contract-worker' %}?card_type=TEMPORARY" class="esafe-kpi kpi-cyan">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">⏱</span>
+                <div class="esafe-kpi-title">Temporary</div>
+                <div class="esafe-kpi-sub">Contract Worker Cards</div>
+            </div>
+            <div class="esafe-kpi-num">{{ contract_worker_temp|default:0 }}</div>
+        </a>
 
+        <!-- Row 3: Blacklist & Renewals -->
+        <a href="{% url 'restriction_list' restriction_type='blacklist' %}" class="esafe-kpi kpi-red">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">⊘</span>
+                <div class="esafe-kpi-title">Black List</div>
+                <div class="esafe-kpi-sub">Active Restrictions</div>
+            </div>
+            <div class="esafe-kpi-num">{{ blacklist_total|default:0 }}</div>
+        </a>
+
+        <a href="{% url 'card_list' card_group='driver-helper' %}?renew=1" class="esafe-kpi kpi-amber">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">♻</span>
+                <div class="esafe-kpi-title">Renew Driver</div>
+                <div class="esafe-kpi-sub">Cards Due (7 Days)</div>
+            </div>
+            <div class="esafe-kpi-num">{{ renew_driver_count|default:0 }}</div>
+        </a>
+
+        <a href="{% url 'card_list' card_group='contract-worker' %}?renew=1" class="esafe-kpi kpi-amber">
+            <div class="esafe-kpi-meta">
+                <span class="esafe-kpi-icon">♻</span>
+                <div class="esafe-kpi-title">Renew Contract Worker</div>
+                <div class="esafe-kpi-sub">Cards Due (7 Days)</div>
+            </div>
+            <div class="esafe-kpi-num">{{ renew_contract_count|default:0 }}</div>
+        </a>
     </div>
 
-    <!-- REGISTERED VENDORS -->
+    <!-- TABLE 1: ISSUED IN LAST 7 DAYS — DRIVER / HELPER -->
     <article class="content admin-section-card">
-
         <div class="admin-section-heading">
+            <div>
+                <h2>ISSUED IN LAST 7 DAYS — DRIVER / HELPER</h2>
+                <p>Recently issued driver &amp; helper passes and active assignments.</p>
+            </div>
+            <span class="esafe-pill-dark">Last 7 days</span>
+        </div>
+        <div class="admin-table-wrap">
+            <table class="admin-data-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Issue Date</th>
+                        <th>Card / Pass No</th>
+                        <th>Aadhaar</th>
+                        <th>Name</th>
+                        <th>Party / TT</th>
+                        <th>Valid Up To</th>
+                        <th>Card Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent_driver_passes %}
+                        {% for gp in recent_driver_passes %}
+                        <tr>
+                            <td>#{{ forloop.counter }}</td>
+                            <td>{{ gp.issued_at|date:"d-m-Y" }}</td>
+                            <td class="admin-code">{{ gp.pass_number }}</td>
+                            <td>XXXX-XXXX-{{ gp.application.worker.aadhaar_last4|default:"----" }}</td>
+                            <td>
+                                <a href="{% url 'admin_worker_detail' gp.application.worker.pk %}" class="admin-view-link">
+                                    {{ gp.application.worker.full_name|upper }}
+                                </a>
+                            </td>
+                            <td>{{ gp.application.assignment.party.name|default:"—" }}</td>
+                            <td><span class="esafe-date-badge">{{ gp.valid_until|date:"d-m-Y" }}</span></td>
+                            <td><span class="esafe-type-badge">{{ gp.application.get_pass_type_display }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% elif recent_driver_assignments %}
+                        {% for a in recent_driver_assignments %}
+                        <tr>
+                            <td>#{{ forloop.counter }}</td>
+                            <td>{{ a.created_at|date:"d-m-Y" }}</td>
+                            <td class="admin-code">{{ a.worker.worker_code }}</td>
+                            <td>XXXX-XXXX-{{ a.worker.aadhaar_last4|default:"----" }}</td>
+                            <td>
+                                <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
+                                    {{ a.worker.full_name|upper }}
+                                </a>
+                            </td>
+                            <td>{{ a.party.name|default:a.party_name|default:"—" }}{% if a.truck %} · {{ a.truck.tt_number }}{% endif %}</td>
+                            <td><span class="esafe-date-badge">{{ a.valid_until|date:"d-m-Y"|default:"—" }}</span></td>
+                            <td><span class="esafe-type-badge">{{ a.get_card_type_display }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="8" class="admin-empty">No Driver / Helper cards issued in the last 7 days.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </article>
 
+    <!-- TABLE 2: ISSUED IN LAST 7 DAYS — CONTRACT WORKER / GUARD -->
+    <article class="content admin-section-card">
+        <div class="admin-section-heading">
+            <div>
+                <h2>ISSUED IN LAST 7 DAYS — LABOUR / CONTRACT WORKER / GUARD</h2>
+                <p>Recently issued contract worker &amp; guard passes and active assignments.</p>
+            </div>
+            <span class="esafe-pill-dark">Last 7 days</span>
+        </div>
+        <div class="admin-table-wrap">
+            <table class="admin-data-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Issue Date</th>
+                        <th>Card / Pass No</th>
+                        <th>Aadhaar</th>
+                        <th>Name</th>
+                        <th>Party</th>
+                        <th>Valid Up To</th>
+                        <th>Card Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent_contract_passes %}
+                        {% for gp in recent_contract_passes %}
+                        <tr>
+                            <td>#{{ forloop.counter }}</td>
+                            <td>{{ gp.issued_at|date:"d-m-Y" }}</td>
+                            <td class="admin-code">{{ gp.pass_number }}</td>
+                            <td>XXXX-XXXX-{{ gp.application.worker.aadhaar_last4|default:"----" }}</td>
+                            <td>
+                                <a href="{% url 'admin_worker_detail' gp.application.worker.pk %}" class="admin-view-link">
+                                    {{ gp.application.worker.full_name|upper }}
+                                </a>
+                            </td>
+                            <td>{{ gp.application.assignment.party.name|default:"—" }}</td>
+                            <td><span class="esafe-date-badge">{{ gp.valid_until|date:"d-m-Y" }}</span></td>
+                            <td><span class="esafe-type-badge">{{ gp.application.get_pass_type_display }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% elif recent_contract_assignments %}
+                        {% for a in recent_contract_assignments %}
+                        <tr>
+                            <td>#{{ forloop.counter }}</td>
+                            <td>{{ a.created_at|date:"d-m-Y" }}</td>
+                            <td class="admin-code">{{ a.worker.worker_code }}</td>
+                            <td>XXXX-XXXX-{{ a.worker.aadhaar_last4|default:"----" }}</td>
+                            <td>
+                                <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
+                                    {{ a.worker.full_name|upper }}
+                                </a>
+                            </td>
+                            <td>{{ a.party.name|default:a.party_name|default:"—" }}</td>
+                            <td><span class="esafe-date-badge">{{ a.valid_until|date:"d-m-Y"|default:"—" }}</span></td>
+                            <td><span class="esafe-type-badge">{{ a.get_card_type_display }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="8" class="admin-empty">No Contract Worker / Guard cards issued in the last 7 days.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <!-- COMPACT VENDOR & MASTER SUMMARY STRIP -->
+    <div class="admin-vendor-stats">
+        <a href="{% url 'party_list' %}" class="admin-stat-card admin-stat-blue" style="text-decoration:none;">
+            <span class="admin-stat-icon">PM</span>
+            <small>Total Parties</small>
+            <b>{{ total_parties|default:0 }}</b>
+        </a>
+        <a href="{% url 'tt_list' %}" class="admin-stat-card admin-stat-purple" style="text-decoration:none;">
+            <span class="admin-stat-icon">TT</span>
+            <small>Total TTs</small>
+            <b>{{ total_trucks|default:0 }}</b>
+        </a>
+        <a href="{% url 'admin_vendor_list' %}" class="admin-stat-card admin-stat-orange" style="text-decoration:none;">
+            <span class="admin-stat-icon">VP</span>
+            <small>Pending Vendors</small>
+            <b>{{ pending_vendors|default:0 }}</b>
+        </a>
+        <a href="{% url 'admin_application_list' %}" class="admin-stat-card admin-stat-green" style="text-decoration:none;">
+            <span class="admin-stat-icon">GP</span>
+            <small>Pending Pass Queue</small>
+            <b>{{ pending_passes|default:0 }}</b>
+        </a>
+        <a href="{% url 'admin_employee_list' %}" class="admin-stat-card admin-stat-red" style="text-decoration:none;">
+            <span class="admin-stat-icon">OF</span>
+            <small>Active Officers</small>
+            <b>{{ total_officers|default:0 }}</b>
+        </a>
+    </div>
+
+    <!-- RECENT VENDORS -->
+    <article class="content admin-section-card">
+        <div class="admin-section-heading">
             <div>
                 <h2>Registered Vendors</h2>
-
-                <p>
-                    Review and manage registered vendors and contractors.
-                </p>
+                <p>Verify, approve, or manage vendor &amp; contractor accounts.</p>
             </div>
-
-            <a href="{% url 'admin_vendor_list' %}"
-               class="admin-section-button">
-                View All Vendors →
-            </a>
-
+            <div style="display:flex;gap:8px;">
+                <a href="{% url 'admin_vendor_create' %}" class="admin-section-button" style="background:#15966a;">＋ Create Vendor</a>
+                <a href="{% url 'admin_vendor_list' %}" class="admin-section-button">View All Vendors →</a>
+            </div>
         </div>
-
-        <!-- VENDOR TABLE -->
         <div class="admin-table-wrap">
-
             <table class="admin-data-table">
-
                 <thead>
                     <tr>
                         <th>Vendor Code</th>
@@ -92,103 +293,88 @@
                         <th>Action</th>
                     </tr>
                 </thead>
-
                 <tbody>
-
                     {% for v in recent_vendors %}
-
-                        <tr>
-
-                            <td class="admin-code">
-                                {{ v.vendor_code|default:"—" }}
-                            </td>
-
-                            <td>
-                                {{ v.company_name }}
-                            </td>
-
-                            <td>
-                                {{ v.contact_person|default:"—" }}
-                            </td>
-
-                            <td>
-                                {{ v.user.email }}
-                            </td>
-
-                            <td>
-                                {{ v.created_at|date:"d M Y" }}
-                            </td>
-
-                            <td>
-                                <span class="admin-status status-{{ v.status|lower }}">
-                                    {{ v.get_status_display }}
-                                </span>
-                            </td>
-
-                            <td>
-                                <a href="{% url 'admin_vendor_detail' v.pk %}"
-                                   class="admin-view-link">
-                                    View Details →
-                                </a>
-                            </td>
-
-                        </tr>
-
+                    <tr>
+                        <td class="admin-code">{{ v.vendor_code|default:"—" }}</td>
+                        <td>{{ v.company_name }}</td>
+                        <td>{{ v.contact_person|default:"—" }}</td>
+                        <td>{{ v.user.email }}</td>
+                        <td>{{ v.created_at|date:"d M Y" }}</td>
+                        <td><span class="admin-status status-{{ v.status|lower }}">{{ v.get_status_display }}</span></td>
+                        <td><a href="{% url 'admin_vendor_detail' v.pk %}" class="admin-view-link">View Details →</a></td>
+                    </tr>
                     {% empty %}
-
-                        <tr>
-                            <td colspan="7" class="admin-empty">
-                                No vendor registrations found.
-                            </td>
-                        </tr>
-
+                    <tr><td colspan="7" class="admin-empty">No vendor registrations found.</td></tr>
                     {% endfor %}
-
                 </tbody>
-
             </table>
-
         </div>
-
-        <div class="admin-mobile-view-all">
-            <a href="{% url 'admin_vendor_list' %}">
-                Open Vendor Management →
-            </a>
-        </div>
-
     </article>
 
 </section>
 
 <style>
-
-/* =========================================
-   ADMIN DASHBOARD
-========================================= */
-
-.admin-dashboard {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
+.esafe-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
 }
-
-.admin-dashhead {
-    margin-bottom: 17px;
+.esafe-kpi {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px;
+    border-radius: 10px;
+    color: #fff !important;
+    text-decoration: none;
+    box-shadow: 0 4px 14px rgba(15, 35, 65, 0.12);
+    transition: transform .18s ease, box-shadow .18s ease;
+    min-height: 96px;
 }
-
-.admin-dashhead h1 {
-    margin-bottom: 5px;
+.esafe-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 35, 65, 0.18);
 }
+.esafe-kpi-icon { font-size: 18px; display: inline-block; margin-bottom: 4px; }
+.esafe-kpi-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+.esafe-kpi-sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+.esafe-kpi-num { font-size: 32px; font-weight: 800; line-height: 1; }
 
-.admin-dashhead p {
-    margin: 0;
-    color: #718096;
-    font-size: 13px;
+.kpi-blue  { background: linear-gradient(135deg, #0d6efd, #0a58ca); }
+.kpi-green { background: linear-gradient(135deg, #198754, #146c43); }
+.kpi-cyan  { background: linear-gradient(135deg, #0dcaf0, #0aa2c0); color: #052c38 !important; }
+.kpi-slate { background: linear-gradient(135deg, #6c757d, #495057); }
+.kpi-red   { background: linear-gradient(135deg, #dc3545, #b02a37); }
+.kpi-amber { background: linear-gradient(135deg, #ffc107, #e0a800); color: #2b2100 !important; }
+
+.esafe-pill-dark {
+    background: #1e293b;
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
 }
-
-/* =========================================
-   VENDOR STATISTICS
-========================================= */
+.esafe-date-badge {
+    display: inline-block;
+    background: #3b82f6;
+    color: #fff;
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.esafe-type-badge {
+    display: inline-block;
+    background: #0ea5e9;
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+}
 
 .admin-vendor-stats {
     display: grid;
@@ -196,334 +382,56 @@
     gap: 12px;
     margin-bottom: 19px;
 }
-
 .admin-stat-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    min-width: 0;
-    min-height: 115px;
-    padding: 13px 15px;
-    border: 1px solid #e3eaf2;
-    border-top: 3px solid #1268ae;
-    border-radius: 11px;
-    background: #fff;
-    box-shadow: 0 3px 12px rgba(25, 55, 90, .04);
-    transition: .2s ease;
+    display: flex; flex-direction: column; align-items: flex-start;
+    padding: 13px 15px; border: 1px solid #e3eaf2; border-top: 3px solid #1268ae;
+    border-radius: 11px; background: #fff;
 }
-
-.admin-stat-card:hover {
-    transform: translateY(-2px);
-}
-
 .admin-stat-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 31px;
-    height: 31px;
-    margin-bottom: 8px;
-    border-radius: 8px;
-    font-size: 11px;
-    font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    width: 31px; height: 31px; margin-bottom: 8px; border-radius: 8px;
+    font-size: 11px; font-weight: 800; background: #e5f0ff; color: #1268ae;
 }
-
-.admin-stat-card small {
-    color: #718096;
-    font-size: 11px;
-    font-weight: 700;
-}
-
-.admin-stat-card b {
-    margin-top: 5px;
-    color: #10477e;
-    font-size: 26px;
-    line-height: 1.1;
-}
-
-/* Individual colors */
-
-.admin-stat-blue {
-    border-top-color: #1268ae;
-    background: #f4f8ff;
-}
-
-.admin-stat-blue .admin-stat-icon {
-    background: #e5f0ff;
-    color: #1268ae;
-}
-
-.admin-stat-orange {
-    border-top-color: #ed7d22;
-    background: #fff8f1;
-}
-
-.admin-stat-orange .admin-stat-icon {
-    background: #fff0e3;
-    color: #ed7d22;
-}
-
-.admin-stat-green {
-    border-top-color: #15966a;
-    background: #f0faf5;
-}
-
-.admin-stat-green .admin-stat-icon {
-    background: #e5f6ed;
-    color: #15966a;
-}
-
-.admin-stat-green b {
-    color: #15966a;
-}
-
-.admin-stat-red {
-    border-top-color: #dc5555;
-    background: #fff5f4;
-}
-
-.admin-stat-red .admin-stat-icon {
-    background: #ffebea;
-    color: #dc5555;
-}
-
-.admin-stat-purple {
-    border-top-color: #8961bd;
-    background: #f8f4ff;
-}
-
-.admin-stat-purple .admin-stat-icon {
-    background: #efe7ff;
-    color: #8961bd;
-}
-
-/* =========================================
-   REGISTERED VENDORS SECTION
-========================================= */
+.admin-stat-card small { color: #64748b; font-size: 11px; font-weight: 700; }
+.admin-stat-card b { margin-top: 4px; color: #10477e; font-size: 24px; }
+.admin-stat-orange { border-top-color: #ed7d22; }
+.admin-stat-green  { border-top-color: #15966a; }
+.admin-stat-red    { border-top-color: #dc5555; }
+.admin-stat-purple { border-top-color: #8961bd; }
 
 .admin-section-card {
-    width: 100%;
-    min-width: 0;
-    padding: 18px;
-    margin-bottom: 18px;
-    border: 1px solid #e3eaf2;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 3px 12px rgba(25, 55, 90, .04);
+    padding: 18px; margin-bottom: 18px; border: 1px solid #e3eaf2;
+    border-radius: 12px; background: #fff;
 }
-
 .admin-section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 15px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
 }
-
-.admin-section-heading h2 {
-    margin: 0 0 5px;
-    color: #10477e;
-    font-size: 17px;
-}
-
-.admin-section-heading p {
-    margin: 0;
-    color: #718096;
-    font-size: 12px;
-}
-
+.admin-section-heading h2 { margin: 0 0 4px; color: #10477e; font-size: 15px; font-weight: 800; }
+.admin-section-heading p { margin: 0; color: #64748b; font-size: 12px; }
 .admin-section-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 9px 14px;
-    border-radius: 7px;
-    background: #07539b;
-    color: #fff !important;
-    font-size: 11px;
-    font-weight: 700;
-    text-decoration: none;
-    white-space: nowrap;
+    display: inline-flex; align-items: center; padding: 9px 14px; border-radius: 7px;
+    background: #07539b; color: #fff !important; font-size: 12px; font-weight: 700; text-decoration: none;
 }
+.admin-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e4ebf3; border-radius: 9px; }
+.admin-data-table { width: 100%; min-width: 780px; border-collapse: collapse; }
+.admin-data-table thead { background: #f1f6fc; }
+.admin-data-table th { padding: 11px 12px; color: #10477e; font-size: 10px; font-weight: 800; text-align: left; text-transform: uppercase; }
+.admin-data-table td { padding: 12px; border-top: 1px solid #e8edf3; color: #475569; font-size: 12px; }
+.admin-code { color: #07539b !important; font-weight: 800; }
+.admin-view-link { color: #07539b; font-weight: 800; text-decoration: none; }
+.admin-empty { padding: 22px !important; text-align: center; color: #94a3b8 !important; }
+.admin-status { display: inline-flex; padding: 4px 9px; border-radius: 20px; font-size: 10px; font-weight: 800; }
+.status-active { background: #e8f7ef; color: #15966a; }
+.status-pending { background: #fff5e8; color: #d97706; }
+.status-rejected { background: #fff0ef; color: #dc5555; }
 
-.admin-section-button:hover {
-    background: #ed7d22;
+@media (max-width: 980px) {
+    .esafe-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-vendor-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-/* =========================================
-   VENDOR TABLE
-========================================= */
-
-.admin-table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    border: 1px solid #e4ebf3;
-    border-radius: 9px;
+@media (max-width: 600px) {
+    .esafe-kpi-grid { grid-template-columns: 1fr; }
 }
-
-.admin-data-table {
-    width: 100%;
-    min-width: 850px;
-    border-collapse: collapse;
-}
-
-.admin-data-table thead {
-    background: #f1f6fc;
-}
-
-.admin-data-table th {
-    padding: 12px 13px;
-    color: #10477e;
-    font-size: 10px;
-    font-weight: 800;
-    text-align: left;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.admin-data-table td {
-    padding: 13px;
-    border-top: 1px solid #e8edf3;
-    color: #64748b;
-    font-size: 12px;
-    vertical-align: middle;
-}
-
-.admin-data-table tbody tr:hover {
-    background: #f8fbff;
-}
-
-.admin-code {
-    color: #07539b !important;
-    font-weight: 800;
-    white-space: nowrap;
-}
-
-/* =========================================
-   VIEW DETAILS
-========================================= */
-
-.admin-view-link {
-    color: #07539b;
-    font-size: 11px;
-    font-weight: 800;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.admin-view-link:hover {
-    color: #ed7d22;
-}
-
-/* =========================================
-   STATUS BADGES
-========================================= */
-
-.admin-status {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 5px 9px;
-    border-radius: 20px;
-    font-size: 10px;
-    font-weight: 800;
-    white-space: nowrap;
-}
-
-.status-active {
-    background: #e8f7ef;
-    color: #15966a;
-}
-
-.status-pending {
-    background: #fff5e8;
-    color: #d97706;
-}
-
-.status-rejected {
-    background: #fff0ef;
-    color: #dc5555;
-}
-
-.status-needs_correction {
-    background: #f2edff;
-    color: #8056b5;
-}
-
-.status-suspended {
-    background: #fff0ef;
-    color: #dc5555;
-}
-
-/* Empty state */
-
-.admin-empty {
-    padding: 25px !important;
-    text-align: center;
-    color: #8795a8 !important;
-}
-
-/* Mobile navigation link */
-
-.admin-mobile-view-all {
-    display: none;
-    margin-top: 12px;
-}
-
-.admin-mobile-view-all a {
-    color: #07539b;
-    font-size: 12px;
-    font-weight: 700;
-    text-decoration: none;
-}
-
-/* =========================================
-   RESPONSIVE DESIGN
-========================================= */
-
-@media (max-width: 1100px) {
-
-    .admin-vendor-stats {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-}
-
-@media (max-width: 650px) {
-
-    .admin-vendor-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 9px;
-    }
-
-    .admin-stat-card {
-        min-height: 105px;
-        padding: 11px;
-    }
-
-    .admin-stat-card b {
-        font-size: 23px;
-    }
-
-    .admin-section-card {
-        padding: 13px;
-    }
-
-    .admin-mobile-view-all {
-        display: block;
-    }
-
-}
-
-@media (max-width: 350px) {
-
-    .admin-vendor-stats {
-        grid-template-columns: 1fr;
-    }
-
-}
-
 </style>
-
 {% endblock %}

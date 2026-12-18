@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}Gate Pass Applications | E-SafePass{% endblock %}
+
+{% block content %}
+<section class="portal-page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">TRANSACTIONS / GATE PASS APPLICATIONS</span>
+            <h1>Gate Pass Applications</h1>
+            <p>View, print, edit/renew, or delete gate pass applications.</p>
+        </div>
+    </div>
+
+    <form class="filter-bar" method="get">
+        <input name="q" value="{{ q }}" placeholder="Search worker name, code, or party">
+        <select name="status">
+            <option value="">All statuses</option>
+            {% for val, lbl in statuses %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn-primary" type="submit">Filter</button>
+        <a class="btn-light" href="{% url 'admin_application_list' %}">Reset</a>
+    </form>
+
+    <div class="panel">
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Worker</th>
+                        <th>Party / Vendor</th>
+                        <th>Pass Type</th>
+                        <th>Validity</th>
+                        <th>Officer</th>
+                        <th>Status</th>
+                        <th style="text-align:center;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for app in applications %}
+                    <tr>
+                        <td><b>#{{ app.pk }}</b></td>
+                        <td>
+                            <b>{{ app.worker.full_name }}</b>
+                            <small style="display:block;color:#64748b;">{{ app.worker.worker_code }}</small>
+                        </td>
+                        <td>
+                            {% if app.assignment and app.assignment.party %}
+                                {{ app.assignment.party.name }}
+                            {% elif app.worker.vendor %}
+                                {{ app.worker.vendor.company_name }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>{{ app.get_pass_type_display }}</td>
+                        <td>{{ app.requested_start_date|date:"d M Y" }} – {{ app.requested_end_date|date:"d M Y" }}</td>
+                        <td>{% if app.assigned_officer %}{{ app.assigned_officer.user.full_name }}{% else %}—{% endif %}</td>
+                        <td>
+                            <span class="status-pill {% if app.status == 'APPROVED' %}active{% else %}inactive{% endif %}">
+                                {{ app.get_status_display }}
+                            </span>
+                        </td>
+                        <td style="text-align:center;">
+                            <div class="action-icon-group">
+                                <!-- 1. RED TRASH: DELETE -->
+                                <form method="post"
+                                      action="{% url 'admin_application_delete' app.pk %}"
+                                      style="display:inline;"
+                                      onsubmit="return confirm('Delete Application #{{ app.pk }} for {{ app.worker.full_name|escapejs }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="icon-btn icon-delete" title="Delete Application">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                            <path d="M9 3h6l1 2h4v2H4V5h4l1-2zm1 6h2v9h-2V9zm4 0h2v9h-2V9zM6 9h12l-1 12H7L6 9z"/>
+                                        </svg>
+                                    </button>
+                                </form>
+
+                                <!-- 2. BLUE PRINTER: PRINT PASS -->
+                                <a href="{% url 'admin_application_print' app.pk %}"
+                                   target="_blank"
+                                   class="icon-btn icon-print"
+                                   title="Print Pass">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/>
+                                    </svg>
+                                </a>
+
+                                <!-- 3. BLUE PENCIL: VIEW / EDIT / RENEW -->
+                                <a href="{% url 'admin_application_detail' app.pk %}"
+                                   class="icon-btn icon-edit"
+                                   title="View / Edit / Renew Pass">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                    </svg>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="empty-state">No gate pass applications found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<style>
+.action-icon-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 0;
+    transition: transform .12s ease, background-color .12s ease;
+    text-decoration: none;
+}
+.icon-btn:hover {
+    transform: scale(1.12);
+    background: #f1f5f9;
+}
+.icon-delete { color: #e11d48; }
+.icon-print  { color: #0284c7; }
+.icon-edit   { color: #2563eb; }
+</style>
+{% endblock %}

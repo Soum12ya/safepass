@@ -1,220 +1,155 @@
-
 {% extends 'base.html' %}
-
-{% block title %}Assigned Applications | IOCL Karnal{% endblock %}
+{% block title %}Assigned Applications | E-SafePass{% endblock %}
 
 {% block content %}
-
-<section class="dash">
-
-    <!-- PAGE HEADER -->
-
-    <div class="dashhead">
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
         <div>
-            <span class="orange">
-                <strong>EMPLOYEE PORTAL</strong>
-            </span>
-
-            <h1>Assigned Applications</h1>
-
-            <p>
-                Review and manage worker gate-pass applications
-                assigned to your employee account.
-            </p>
+            <span class="eyebrow">EMPLOYEE PORTAL / ASSIGNED APPLICATIONS</span>
+            <h1 style="margin:2px 0;">Assigned Applications</h1>
         </div>
     </div>
 
-
-    <!-- APPLICATION SUMMARY -->
-
-    <article class="content">
-
-        <div class="section-heading">
-            <div>
-                <h2>Application Records</h2>
-
-                <p>
-                    Showing applications assigned to
-                    {{ employee.employee_id }}.
-                </p>
-            </div>
-
-            <strong>{{ total_results }} Applications</strong>
+    <!-- FILTER CARD (ORANGE HEADER BAR) -->
+    <div class="ef-card">
+        <div class="ef-bar ef-bar-split">
+            <span>APPLICATION RECORDS</span>
+            <span class="ef-count-pill">{{ applications|length }} Application{{ applications|length|pluralize }}</span>
         </div>
+        <div class="ef-body">
+            <form method="get" class="ea-filter-grid">
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       placeholder="Search ID, worker, vendor, type or purpose..."
+                       class="ea-input">
 
-
-        <!-- SEARCH AND FILTER -->
-
-        <form method="GET" class="application-filter-form">
-
-            <div class="field">
-                <label for="application-search">
-                    Search Applications
-                </label>
-
-                <input
-                    type="text"
-                    id="application-search"
-                    name="q"
-                    value="{{ search }}"
-                    placeholder="Search ID, worker, vendor or purpose..."
-                >
-            </div>
-
-            <div class="field">
-                <label for="application-status">
-                    Filter by Status
-                </label>
-
-                <select
-                    id="application-status"
-                    name="status"
-                >
+                <select name="status" class="ea-select">
                     <option value="">All Statuses</option>
-
-                    {% for value, label in status_choices %}
-                        <option
-                            value="{{ value }}"
-                            {% if selected_status == value %}selected{% endif %}
-                        >
-                            {{ label }}
-                        </option>
-                    {% endfor %}
-
+                    <option value="PENDING" {% if status == 'PENDING' %}selected{% endif %}>Pending Approval</option>
+                    <option value="APPROVED" {% if status == 'APPROVED' %}selected{% endif %}>Approved</option>
+                    <option value="REJECTED" {% if status == 'REJECTED' %}selected{% endif %}>Rejected</option>
+                    <option value="NEEDS_CORRECTION" {% if status == 'NEEDS_CORRECTION' %}selected{% endif %}>Needs Correction</option>
+                    <option value="SUSPENDED" {% if status == 'SUSPENDED' %}selected{% endif %}>Suspended</option>
                 </select>
-            </div>
 
-            <div class="filter-actions">
+                <button type="submit" class="ea-apply-btn">Apply Filters</button>
+                <a href="{% url 'employee_applications' %}" class="btn-light" style="text-align:center;">Reset</a>
+            </form>
+        </div>
+    </div>
 
-                <button type="submit" class="primary">
-                    Apply Filters
-                </button>
-
-                <a
-                    href="{% url 'employee_applications' %}"
-                    class="secondary-button"
-                >
-                    Reset
-                </a>
-
-            </div>
-
-        </form>
-
-    </article>
-
-
-    <!-- APPLICATION TABLE -->
-
-    <article class="content">
-
-        <div class="section-heading">
-            <div>
-                <h2>All Assigned Applications</h2>
-
-                <p>
-                    Select an application ID to view its complete details.
-                </p>
+    <!-- ASSIGNED APPLICATIONS TABLE -->
+    <div class="ef-card">
+        <div class="ef-bar">ALL ASSIGNED APPLICATIONS</div>
+        <div class="ef-body" style="padding:0;">
+            <div class="table-scroll">
+                <table class="data-table ef-table">
+                    <thead>
+                        <tr>
+                            <th>Application ID</th>
+                            <th>ID Last 4</th>
+                            <th>Worker Name</th>
+                            <th>Type</th>
+                            <th>Vendor</th>
+                            <th>Pass Type</th>
+                            <th>Submitted</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for application in applications %}
+                        <tr>
+                            <td><b>#{{ application.pk }}</b></td>
+                            <td><span class="ea-id-chip">XXXX-XXXX-{{ application.worker.aadhaar_last4|default:"----" }}</span></td>
+                            <td>
+                                <strong>{{ application.worker.full_name }}</strong>
+                                <small style="display:block;color:#64748b;">{{ application.worker.worker_code }}</small>
+                            </td>
+                            <td>{{ application.worker.get_worker_type_display|upper }}</td>
+                            <td>
+                                {% if application.vendor %}
+                                    {{ application.vendor.company_name }}
+                                {% elif application.party %}
+                                    {{ application.party.name }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>{{ application.get_pass_type_display }}</td>
+                            <td>{{ application.created_at|date:"d M Y, h:i A" }}</td>
+                            <td>
+                                {% if application.status == 'APPROVED' %}
+                                    <span class="pill-green">Approved</span>
+                                {% elif application.status == 'PENDING' %}
+                                    <span class="pill-amber">Pending Approval</span>
+                                {% elif application.status == 'REJECTED' or application.status == 'SUSPENDED' %}
+                                    <span class="pill-red">{{ application.get_status_display }}</span>
+                                {% else %}
+                                    <span class="pill-slate">{{ application.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'employee_application_detail' application.pk %}" class="btn-light" style="padding:5px 10px;font-size:11.5px;">
+                                    View Details
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="empty-state">No assigned applications match your filters.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
-
-
-        <div class="tablewrap">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>Application ID</th>
-                        <th>Worker Name</th>
-                        <th>Vendor</th>
-                        <th>Pass Type</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    {% for application in applications %}
-
-                    <tr>
-
-                        <td class="table-code">
-
-                            <a
-                                href="{% url 'employee_application_detail' application_id=application.id %}"
-                                class="application-id-link"
-                            >
-                                #{{ application.id }}
-                            </a>
-
-                        </td>
-
-                        <td>
-                            <strong>
-                                {{ application.worker.full_name }}
-                            </strong>
-                        </td>
-
-                        <td>
-                            {{ application.worker.vendor.company_name }}
-                        </td>
-
-                        <td>
-                            {{ application.get_pass_type_display }}
-                        </td>
-
-                        <td>
-                            {% if application.submitted_at %}
-                                {{ application.submitted_at|date:"d M Y, h:i A" }}
-                            {% else %}
-                                —
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            <span class="status-pill status-{{ application.status|lower }}">
-                                {{ application.get_status_display }}
-                            </span>
-                        </td>
-
-                        <td>
-                            <a
-                                href="{% url 'employee_application_detail' application_id=application.id %}"
-                                class="secondary-button"
-                            >
-                                View Details
-                            </a>
-                        </td>
-
-                    </tr>
-
-                    {% empty %}
-
-                    <tr>
-                        <td colspan="7" class="empty-row">
-
-                            {% if search or selected_status %}
-                                No applications match your search or selected filter.
-                            {% else %}
-                                No applications have been assigned to you yet.
-                            {% endif %}
-
-                        </td>
-                    </tr>
-
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </article>
-
+    </div>
 </section>
 
+<style>
+.compact-pass-page { max-width: 1340px; }
+.ef-card { background: #f1f3f5; border: 1px solid #d8dee6; border-radius: 6px; margin-bottom: 14px; overflow: hidden; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+.ef-bar { background: #f28c28; color: #ffffff; font-size: 12px; font-weight: 800; letter-spacing: .04em; padding: 9px 14px; text-transform: uppercase; }
+.ef-bar-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ef-count-pill { background: rgba(255,255,255,0.2); color: #fff; padding: 2px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+.ef-body { padding: 12px 14px; }
+
+.ea-filter-grid {
+    display: grid;
+    grid-template-columns: 2.2fr 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+}
+.ea-input, .ea-select {
+    height: 38px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #0f172a;
+}
+.ea-apply-btn {
+    height: 38px;
+    padding: 0 16px;
+    background: #07539b;
+    color: #ffffff;
+    border: none;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ea-apply-btn:hover { background: #ed7d22; }
+
+.ef-table th, .ef-table td { padding: 9px 10px !important; font-size: 12px !important; white-space: nowrap; }
+.ea-id-chip { color: #0284c7; font-weight: 700; }
+.pill-green { background: #16a34a; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
+.pill-red { background: #dc2626; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
+.pill-amber { background: #d97706; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
+.pill-slate { background: #475569; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
+
+@media (max-width: 820px) { .ea-filter-grid { grid-template-columns: 1fr; } }
+</style>
 {% endblock %}

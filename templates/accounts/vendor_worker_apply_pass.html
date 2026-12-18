@@ -118,6 +118,46 @@
                 </div>
 
                 <div class="apply-field">
+                    <label for="{{ worker_form.father_name.id_for_label }}">
+                        Father's Name <span class="required">*</span>
+                    </label>
+                    {{ worker_form.father_name }}
+                    {% for error in worker_form.father_name.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.email.id_for_label }}">
+                        Email Address
+                    </label>
+                    {{ worker_form.email }}
+                    {% for error in worker_form.email.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.identity_mark.id_for_label }}">
+                        Identification Mark
+                    </label>
+                    {{ worker_form.identity_mark }}
+                    {% for error in worker_form.identity_mark.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ worker_form.skill_category.id_for_label }}">
+                        Skill Category
+                    </label>
+                    {{ worker_form.skill_category }}
+                    {% for error in worker_form.skill_category.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
                     <label for="{{ worker_form.date_of_birth.id_for_label }}">
                         Date of Birth <span class="required">*</span>
                     </label>
@@ -297,7 +337,7 @@
             <div class="apply-grid">
 
                 <div class="apply-field">
-                    <label for="id_document-document">
+                    <label for="id_document-document_type">
                         Document Type
                     </label>
                     {{ document_form.document_type }}
@@ -370,11 +410,73 @@
 
         </section>
 
-        <!-- 4. GATE PASS DETAILS -->
+        <!-- 4. MEDICAL INFORMATION (NO HIV DATA COLLECTED) -->
         <section class="apply-card">
 
             <div class="apply-card-heading">
                 <span class="apply-step">04</span>
+                <div>
+                    <h2>Medical Information</h2>
+                    <p>Provide the worker's medical fitness details and supporting certificate, where available.</p>
+                </div>
+            </div>
+
+            <div class="apply-notice" style="margin-bottom: 18px;">
+                Only provide information necessary to establish fitness for the assigned work.
+                Do not enter diagnoses or unrelated private medical details. HIV information is not collected here.
+            </div>
+
+            <div class="apply-grid">
+                <div class="apply-field">
+                    <label for="{{ medical_form.medical_fitness_from.id_for_label }}">Medical Fitness Valid From</label>
+                    {{ medical_form.medical_fitness_from }}
+                    {% for error in medical_form.medical_fitness_from.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ medical_form.medical_fitness_until.id_for_label }}">Medical Fitness Valid Until</label>
+                    {{ medical_form.medical_fitness_until }}
+                    {% for error in medical_form.medical_fitness_until.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ medical_form.eyesight_result.id_for_label }}">Eyesight / Fitness Outcome</label>
+                    {{ medical_form.eyesight_result }}
+                    {% if medical_form.eyesight_result.help_text %}<small class="apply-help">{{ medical_form.eyesight_result.help_text }}</small>{% endif %}
+                    {% for error in medical_form.eyesight_result.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field">
+                    <label for="{{ medical_form.eyesight_checkup_date.id_for_label }}">Eyesight Check-up Date</label>
+                    {{ medical_form.eyesight_checkup_date }}
+                    {% for error in medical_form.eyesight_checkup_date.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="apply-field apply-field-full">
+                    <label for="{{ medical_form.medical_fitness_document.id_for_label }}">Medical Fitness Certificate</label>
+                    {{ medical_form.medical_fitness_document }}
+                    {% if medical_form.medical_fitness_document.help_text %}<small class="apply-help">{{ medical_form.medical_fitness_document.help_text }}</small>{% endif %}
+                    {% for error in medical_form.medical_fitness_document.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                    <small class="apply-help">Accepted formats: PDF, JPG, JPEG, PNG. Maximum size: 5 MB.</small>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. GATE PASS DETAILS -->
+        <section class="apply-card">
+
+            <div class="apply-card-heading">
+                <span class="apply-step">05</span>
                 <div>
                     <h2>Gate Pass Details</h2>
                     <p>Provide the officer and validity details for this application.</p>
@@ -391,6 +493,20 @@
                     {% for error in pass_form.assigned_officer.errors %}
                         <div class="apply-error">{{ error }}</div>
                     {% endfor %}
+                </div>
+
+                <div class="apply-field apply-field-full">
+                    <label for="{{ pass_form.assignment.id_for_label }}">
+                        Worker Assignment
+                    </label>
+                    {{ pass_form.assignment }}
+                    {% for error in pass_form.assignment.errors %}
+                        <div class="apply-error">{{ error }}</div>
+                    {% endfor %}
+                    <small class="apply-help">
+                        Optional. Select an existing assignment for this worker, if available.
+                        New workers can be assigned after their worker record is created.
+                    </small>
                 </div>
 
                 <div class="apply-field">
@@ -455,6 +571,12 @@
         {% if document_form.non_field_errors %}
             <div class="apply-form-errors">
                 {{ document_form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% if medical_form.non_field_errors %}
+            <div class="apply-form-errors">
+                {{ medical_form.non_field_errors }}
             </div>
         {% endif %}
 
@@ -1220,6 +1342,12 @@ document.addEventListener("DOMContentLoaded", function () {
     const lookupStatus = document.getElementById("lookupStatus");
     const aadhaarInput = document.getElementById("id_aadhaar_number");
 
+    if (aadhaarInput) {
+        aadhaarInput.setAttribute("inputmode", "numeric");
+        aadhaarInput.setAttribute("autocomplete", "off");
+        aadhaarInput.setAttribute("maxlength", "12");
+    }
+
     function showLookupStatus(message, type) {
         lookupStatus.textContent = message;
         lookupStatus.className = "apply-status " + type;
@@ -1236,6 +1364,10 @@ document.addEventListener("DOMContentLoaded", function () {
     function populateWorker(worker) {
         const fields = [
             "full_name",
+            "father_name",
+            "email",
+            "identity_mark",
+            "skill_category",
             "date_of_birth",
             "gender",
             "blood_group",
@@ -1337,8 +1469,25 @@ document.addEventListener("DOMContentLoaded", function () {
     const endDate = document.getElementById("id_requested_end_date");
     const durationInfo = document.getElementById("durationInfo");
 
+    // Prevent choosing a past start date in the browser as well as on the server.
+    const localToday = new Date();
+    const todayString = [
+        localToday.getFullYear(),
+        String(localToday.getMonth() + 1).padStart(2, "0"),
+        String(localToday.getDate()).padStart(2, "0")
+    ].join("-");
+
+    if (startDate) {
+        startDate.min = todayString;
+    }
+
+    if (endDate) {
+        endDate.min = todayString;
+    }
+
     function calculateDuration() {
-        if (!startDate.value || !endDate.value) {
+        if (!startDate || !endDate || !durationInfo ||
+            !startDate.value || !endDate.value) {
             durationInfo.textContent = "";
             return;
         }

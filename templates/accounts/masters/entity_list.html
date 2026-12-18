@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Entity Master | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">MASTER MANAGEMENT</span>
+            <h1>Entity Master</h1>
+            <p>Configure dropdown values used in worker and pass forms.</p>
+        </div>
+    </div>
+
+    <form class="filter-bar" method="get">
+        <select name="category">
+            <option value="">All categories</option>
+            {% for value,label in categories %}
+                <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn-primary">Filter</button>
+    </form>
+
+    <div class="panel">
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Name</th>
+                        <th>Code</th>
+                        <th>Description</th>
+                        <th>Order</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in entities %}
+                    <tr>
+                        <td>{{ e.get_category_display }}</td>
+                        <td><b>{{ e.name }}</b></td>
+                        <td>{{ e.code|default:'—' }}</td>
+                        <td>{{ e.description|default:'—' }}</td>
+                        <td>{{ e.display_order }}</td>
+                        <td>
+                            <span class="status-pill {% if e.is_active %}active{% else %}inactive{% endif %}">
+                                {% if e.is_active %}Active{% else %}Inactive{% endif %}
+                            </span>
+                        </td>
+                        <td class="actions">
+                            <a href="{% url 'entity_edit' e.pk %}">Edit</a>
+                            <form method="post" action="{% url 'entity_toggle' e.pk %}">
+                                {% csrf_token %}
+                                <button class="link-button">Toggle</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="empty-state">No entity options found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

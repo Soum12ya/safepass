@@ -1,319 +1,542 @@
-
 {% extends 'base.html' %}
 {% load static %}
 
+{% block title %}Sign In | E-SafePass{% endblock %}
+
+{% block extra_meta %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% endblock %}
+
 {% block extra_css %}
 <style>
-    @media screen and (max-width: 900px) {
+    /* =========================================
+       E-SAFEPASS LOGIN PAGE
+       ========================================= */
 
-        /* Hide the blue promotional section */
-        .login-page > .hero {
-            display: none !important;
-        }
+    body:has(.login-page) {
+        margin: 0;
+        min-height: 100vh;
+        background:
+            linear-gradient(
+                rgba(255, 255, 255, 0.30),
+                rgba(255, 255, 255, 0.30)
+            ),
+            url("{% static 'images/iocl-plant-bg.jpg' %}")
+            center center / cover no-repeat fixed;
+    }
 
-        /* Hide the secure portal indicator */
-        body:has(.login-page) .topbar .header-right {
-            display: none !important;
-        }
+    /* Hide normal application header/footer */
 
-        /* Make login form occupy the full card */
-        .login-page {
-            display: block !important;
-            grid-template-columns: 1fr !important;
-            width: calc(100% - 24px) !important;
-            min-height: auto !important;
-            height: auto !important;
-            max-height: none !important;
-            margin: 12px auto !important;
-            transform: none !important;
-        }
+    body:has(.login-page) .topbar,
+    body:has(.login-page) footer,
+    body:has(.login-page) .site-footer,
+    body:has(.login-page) .footer {
+        display: none !important;
+    }
 
-        .login-page > .panel {
-            display: block !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            padding: 25px 20px !important;
-        }
+    body:has(.login-page) .main-content {
+        min-height: 100vh !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 30px 15px !important;
+        background: transparent !important;
+        box-sizing: border-box;
+    }
 
-        .login-page .panel-inner {
-            width: 100% !important;
-            max-width: 100% !important;
-            margin: 0 auto !important;
+    /* =========================================
+       LOGIN CARD
+       ========================================= */
+
+    .login-page {
+        width: 100%;
+        max-width: 410px;
+        margin: auto;
+        padding: 32px 30px 27px;
+        box-sizing: border-box;
+
+        background: rgba(255, 255, 255, 0.97);
+        border-radius: 14px;
+
+        box-shadow:
+            0 12px 45px rgba(0, 0, 0, 0.23),
+            0 2px 8px rgba(0, 0, 0, 0.06);
+
+        text-align: center;
+    }
+
+    /* =========================================
+       INDIANOIL LOGO
+       ========================================= */
+
+    .login-logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+
+    .login-logo img {
+        width: 115px;
+        height: 115px;
+        object-fit: contain;
+    }
+
+    /* =========================================
+       HEADING
+       ========================================= */
+
+    .login-page h1 {
+        margin: 0 0 12px;
+        color: #202020;
+        font-size: 31px;
+        font-weight: 400;
+        line-height: 1.3;
+    }
+
+    .login-subtitle {
+        margin: 0 0 25px;
+        color: #171717;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+    }
+
+    /* =========================================
+       FORM
+       ========================================= */
+
+    .login-page .auth-form {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        text-align: left;
+    }
+
+    .login-page .field {
+        width: 100%;
+        margin: 0;
+    }
+
+    .login-page .field > label,
+    .login-page .labelrow label {
+        display: block;
+        margin-bottom: 6px;
+        color: #475467;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .login-page .labelrow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+    }
+
+    .login-page .labelrow label {
+        margin-bottom: 0;
+    }
+
+    .login-page .labelrow a {
+        color: #075b9a;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .login-page .labelrow a:hover {
+        text-decoration: underline;
+    }
+
+    /* Input fields */
+
+    .login-page input[type="text"],
+    .login-page input[type="password"] {
+        display: block;
+        width: 100%;
+        height: 58px;
+        padding: 12px 15px;
+
+        box-sizing: border-box;
+
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+
+        background: #eaf2fc;
+        color: #172b4d;
+
+        font-size: 16px;
+        outline: none;
+
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .login-page input:focus {
+        border-color: #1766a5;
+        box-shadow: 0 0 0 3px rgba(23, 102, 165, 0.13);
+    }
+
+    .login-page input::placeholder {
+        color: #64748b;
+        opacity: 1;
+    }
+
+    /* =========================================
+       SIGN IN BUTTON
+       ========================================= */
+
+    .login-page .primary {
+        display: block;
+        width: 100%;
+        height: 57px;
+        margin-top: 3px;
+
+        border: 0;
+        border-radius: 7px;
+
+        background: #f79432;
+        color: #ffffff;
+
+        font-size: 19px;
+        font-weight: 600;
+
+        cursor: pointer;
+
+        box-shadow: 0 3px 8px rgba(247, 148, 50, 0.20);
+
+        transition: background 0.2s, transform 0.2s;
+    }
+
+    .login-page .primary:hover {
+        background: #e9811d;
+        transform: translateY(-1px);
+    }
+
+    .login-page .primary:active {
+        transform: translateY(0);
+    }
+
+    /* =========================================
+       ERROR MESSAGES
+       ========================================= */
+
+    .login-page .errors {
+        margin-bottom: 15px;
+        padding: 12px;
+
+        border: 1px solid #f1b5b5;
+        border-radius: 6px;
+
+        background: #fff0f0;
+        color: #a12626;
+
+        font-size: 13px;
+        text-align: left;
+    }
+
+    .login-page .errors p {
+        margin: 0;
+    }
+
+    .login-page .errors p + p {
+        margin-top: 5px;
+    }
+
+    .login-page .field-error {
+        display: block;
+        margin-top: 5px;
+        color: #b42318;
+        font-size: 12px;
+    }
+
+    /* =========================================
+       VENDOR REGISTRATION
+       ========================================= */
+
+    .login-page .bottom {
+        margin-top: 19px;
+        padding-top: 14px;
+
+        border-top: 1px solid #e5e7eb;
+
+        color: #667085;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .login-page .bottom a {
+        color: #075b9a;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .login-page .bottom a:hover {
+        text-decoration: underline;
+    }
+
+    /* =========================================
+       INFORMATION TEXT
+       ========================================= */
+
+    .login-page .hint {
+        margin-top: 12px;
+        padding: 10px;
+
+        border-radius: 5px;
+        background: #f2f5f9;
+
+        color: #667085;
+        font-size: 11px;
+        line-height: 1.5;
+        text-align: center;
+    }
+
+    /* =========================================
+       COPYRIGHT
+       ========================================= */
+
+    .login-copyright {
+        margin-top: 23px;
+        color: #667085;
+        font-size: 14px;
+        text-align: center;
+    }
+
+    /* =========================================
+       RESPONSIVE DESIGN
+       ========================================= */
+
+    @media (max-width: 600px) {
+
+        body:has(.login-page) {
+            background-attachment: scroll;
         }
 
         body:has(.login-page) .main-content {
-            justify-content: flex-start !important;
-            padding: 12px 8px !important;
+            padding: 20px 14px !important;
+        }
+
+        .login-page {
+            max-width: 410px;
+            padding: 27px 22px 23px;
+        }
+
+        .login-logo img {
+            width: 100px;
+            height: 100px;
+        }
+
+        .login-page h1 {
+            font-size: 28px;
+        }
+
+        .login-page input[type="text"],
+        .login-page input[type="password"] {
+            height: 55px;
+            font-size: 16px;
+        }
+
+        .login-page .primary {
+            height: 54px;
+            font-size: 18px;
+        }
+    }
+
+    @media (max-width: 360px) {
+
+        .login-page {
+            padding: 23px 17px;
+        }
+
+        .login-page h1 {
+            font-size: 25px;
+        }
+
+        .login-subtitle {
+            font-size: 12px;
+        }
+    }
+
+    @media (max-height: 650px) {
+
+        body:has(.login-page) .main-content {
+            align-items: flex-start !important;
+        }
+
+        .login-page {
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+        .login-logo {
+            margin-bottom: 10px;
+        }
+
+        .login-logo img {
+            width: 80px;
+            height: 80px;
+        }
+    }
+
+    /* Accessibility */
+
+    .login-page input:focus-visible,
+    .login-page button:focus-visible,
+    .login-page a:focus-visible {
+        outline: 3px solid rgba(23, 102, 165, 0.35);
+        outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .login-page *,
+        .login-page *::before,
+        .login-page *::after {
+            transition: none !important;
         }
     }
 </style>
 {% endblock %}
 
-{% block title %}Login | IOCL Karnal{% endblock %}
 
 {% block content %}
 
-<section class="auth login-page">
+<section class="login-page" aria-label="E-SafePass login">
 
-    <!-- LEFT PANEL -->
-    <div class="hero">
-        <div class="hero-content">
+    <!-- INDIANOIL LOGO -->
 
-            <span class="eyebrow">DIGITAL ACCESS MANAGEMENT</span>
-
-            <h1>
-                One secure portal.
-                <br>
-                <em>Safer operations.</em>
-            </h1>
-
-            <p class="hero-description">
-                Online gate pass access for vendors, contractors and
-                authorised plant personnel.
-            </p>
-
-            <ul class="feature-list">
-                <li><span class="feature-check">✓</span> Secure vendor onboarding</li>
-                <li><span class="feature-check">✓</span> Digital document workflow</li>
-                <li><span class="feature-check">✓</span> Role-based plant access</li>
-            </ul>
-
-            <div class="hero-bottom">
-                <span class="hero-line"></span>
-                <small>INDANE LPG BOTTLING PLANT · KARNAL</small>
-            </div>
-
-        </div>
+    <div class="login-logo">
+        <img
+            src="{% static 'images/indianoil_logo.jpg' %}"
+            alt="IndianOil Logo"
+        >
     </div>
 
 
-    <!-- RIGHT PANEL -->
-    <div class="panel">
-        <div class="panel-inner">
+    <!-- HEADING -->
 
-            <div class="auth-brand-logo">
-                <img
-                    src="{% static 'images/indianoil_logo.jpg' %}"
-                    alt="IndianOil"
-                >
-            </div>
+    <h1>Please sign in</h1>
 
-            <span class="orange">WELCOME BACK</span>
-
-            <h2>Sign in to your account</h2>
-
-            <p class="panel-description">
-                Select your account type and enter your login credentials.
-            </p>
+    <p class="login-subtitle">
+        "WELCOME TO E-SAFEPASS SYSTEM"
+    </p>
 
 
-            <!-- LOGIN ERRORS -->
-            {% if form.non_field_errors %}
-                <div class="errors">
-                    {% for error in form.non_field_errors %}
-                        <p>{{ error }}</p>
-                    {% endfor %}
-                </div>
-            {% endif %}
+    <!-- LOGIN ERRORS -->
+
+    {% if form.non_field_errors %}
+        <div class="errors" role="alert" aria-live="assertive">
+            {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
 
 
-            <form method="POST" class="auth-form">
-                {% csrf_token %}
+    <!-- LOGIN FORM -->
 
-                <!-- ACCOUNT TYPE -->
-                <div class="field login-type-field">
-
-                    <label class="login-section-label">Login as</label>
-
-                    <div class="login-type-options">
-
-                        <label class="login-choice" for="id_login_type_0">
-
-                            <input
-                                type="radio"
-                                name="login_type"
-                                value="EMPLOYEE"
-                                id="id_login_type_0"
-                                {% if form.login_type.value == "EMPLOYEE" or not form.login_type.value %}
-                                    checked
-                                {% endif %}
-                            >
-
-                            <span class="login-choice-text">
-                                <strong>Employee Login</strong>
-                                <small>IOCL Employee / Administrator</small>
-                            </span>
-
-                        </label>
+    <form method="POST" class="auth-form">
+        {% csrf_token %}
 
 
-                        <label class="login-choice" for="id_login_type_1">
+        <!-- USER ID -->
 
-                            <input
-                                type="radio"
-                                name="login_type"
-                                value="VENDOR"
-                                id="id_login_type_1"
-                                {% if form.login_type.value == "VENDOR" %}
-                                    checked
-                                {% endif %}
-                            >
+        <div class="field">
 
-                            <span class="login-choice-text">
-                                <strong>Vendor Login</strong>
-                                <small>Contractor / Vendor account</small>
-                            </span>
+            <label for="{{ form.username.id_for_label }}">
+                User ID
+            </label>
 
-                        </label>
+            <input
+                type="text"
+                name="username"
+                id="{{ form.username.id_for_label }}"
+                value="{{ form.username.value|default:'' }}"
+                placeholder="Enter your User ID"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+                autofocus
+            >
 
-                    </div>
-
-                    {% for error in form.login_type.errors %}
-                        <small class="field-error">{{ error }}</small>
-                    {% endfor %}
-
-                </div>
-
-
-                <!-- LOGIN ID -->
-                <div class="field">
-
-                    <label for="{{ form.username.id_for_label }}"
-                           id="identifier-label">
-                        Employee ID or registered email
-                    </label>
-
-                    <input
-                        type="text"
-                        name="username"
-                        id="{{ form.username.id_for_label }}"
-                        value="{{ form.username.value|default:'' }}"
-                        placeholder="Enter your Employee ID or email"
-                        autocomplete="username"
-                        required
-                    >
-
-                    {% for error in form.username.errors %}
-                        <small class="field-error">{{ error }}</small>
-                    {% endfor %}
-
-                </div>
-
-
-                <!-- PASSWORD -->
-                <div class="field">
-
-                    <div class="labelrow">
-                        <label for="{{ form.password.id_for_label }}">
-                            Password
-                        </label>
-
-                        <a href="{% url 'forgot_password' %}">
-                            Forgot password?
-                        </a>
-                    </div>
-
-                    <input
-                        type="password"
-                        name="password"
-                        id="{{ form.password.id_for_label }}"
-                        placeholder="Enter your password"
-                        autocomplete="current-password"
-                        required
-                    >
-
-                    {% for error in form.password.errors %}
-                        <small class="field-error">{{ error }}</small>
-                    {% endfor %}
-
-                </div>
-
-
-                <button class="primary" type="submit">
-                    Sign in <span>→</span>
-                </button>
-
-            </form>
-
-
-            <div class="bottom">
-                New vendor or contractor?
-                <a href="{% url 'register_vendor' %}">
-                    Register your company
-                </a>
-            </div>
-
-
-            <div class="hint" id="login-hint">
-                Administrator accounts are accessed through Employee Login.
-                Employee accounts are created by the system administrator.
-            </div>
+            {% for error in form.username.errors %}
+                <small class="field-error">
+                    {{ error }}
+                </small>
+            {% endfor %}
 
         </div>
+
+
+        <!-- PASSWORD -->
+
+        <div class="field">
+
+            <div class="labelrow">
+
+                <label for="{{ form.password.id_for_label }}">
+                    Password
+                </label>
+
+                <a href="{% url 'forgot_password' %}">
+                    Forgot password?
+                </a>
+
+            </div>
+
+            <input
+                type="password"
+                name="password"
+                id="{{ form.password.id_for_label }}"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+            >
+
+            {% for error in form.password.errors %}
+                <small class="field-error">
+                    {{ error }}
+                </small>
+            {% endfor %}
+
+        </div>
+
+
+        <!-- SIGN IN -->
+
+        <button class="primary" type="submit">
+            Sign in
+        </button>
+
+    </form>
+
+
+    <!-- VENDOR REGISTRATION -->
+
+    <div class="bottom">
+        New vendor or contractor?
+
+        <a href="{% url 'register_vendor' %}">
+            Register your company
+        </a>
+    </div>
+
+
+    <!-- LOGIN INFORMATION -->
+
+    <div class="hint">
+        Enter your registered User ID and password.
+        Your account type and dashboard will be identified automatically.
+    </div>
+
+
+    <!-- COPYRIGHT -->
+
+    <div class="login-copyright">
+        © 2017–2026 Comsys IT
     </div>
 
 </section>
-
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    const loginOptions = document.querySelectorAll(
-        'input[name="login_type"]'
-    );
-
-    const identifierInput = document.getElementById(
-        "{{ form.username.id_for_label }}"
-    );
-
-    const identifierLabel = document.getElementById(
-        "identifier-label"
-    );
-
-    const loginHint = document.getElementById("login-hint");
-
-
-    function updateLoginFields() {
-
-        const selected = document.querySelector(
-            'input[name="login_type"]:checked'
-        );
-
-        if (!selected) return;
-
-        if (selected.value === "EMPLOYEE") {
-
-            identifierLabel.textContent =
-                "Employee ID or registered email";
-
-            identifierInput.placeholder =
-                "Enter your Employee ID or email";
-
-            loginHint.textContent =
-                "Administrator accounts are accessed through Employee Login. Employee accounts are created by the system administrator.";
-
-        } else {
-
-            identifierLabel.textContent =
-                "Email, Vendor Code or Mobile Number";
-
-            identifierInput.placeholder =
-                "Enter your email, vendor code or mobile number";
-
-            loginHint.textContent =
-                "Only approved and active vendors can access gate pass services.";
-
-        }
-    }
-
-
-    loginOptions.forEach(function (option) {
-        option.addEventListener("change", updateLoginFields);
-    });
-
-    updateLoginFields();
-
-});
-</script>
 
 {% endblock %}

@@ -77,6 +77,33 @@ class Operation(models.Model):
         return self.name
 
 
+def _normalize_aadhaar(value):
+    value = (value or "").strip().replace(" ", "").replace("-", "")
+    if not value.isascii() or not value.isdigit() or len(value) != 12:
+        raise ValueError("A valid 12-digit Aadhaar number is required.")
+    return value
+
+
+def _aadhaar_cipher():
+    key = getattr(settings, "AADHAAR_ENCRYPTION_KEY", None)
+    if not key:
+        raise ImproperlyConfigured("AADHAAR_ENCRYPTION_KEY is not configured.")
+    try:
+        return Fernet(key.encode("utf-8"))
+    except Exception as exc:
+        raise ImproperlyConfigured("Invalid Aadhaar encryption key.") from exc
+
+
+def _aadhaar_hmac(value):
+    key = getattr(settings, "AADHAAR_LOOKUP_KEY", None)
+    if not key:
+        raise ImproperlyConfigured("AADHAAR_LOOKUP_KEY is not configured.")
+    normalized = _normalize_aadhaar(value)
+    return hmac.new(
+        key.encode("utf-8"), normalized.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+
+
 # =========================================================
 # VENDOR PROFILE
 # =========================================================
@@ -143,6 +170,34 @@ class VendorProfile(models.Model):
             )
         ],
     )
+    # New secure representation. aadhaar_number above is a legacy field kept
+    # temporarily so existing records can be backfilled in a later migration.
+    aadhaar_encrypted = models.TextField(blank=True, default="", editable=False)
+    aadhaar_last4 = models.CharField(max_length=4, blank=True, default="", editable=False)
+    aadhaar_lookup_hash = models.CharField(
+        max_length=64, blank=True, default="", editable=False, db_index=True
+    )
+
+    def set_aadhaar_number(self, aadhaar_number):
+        normalized = _normalize_aadhaar(aadhaar_number)
+        self.aadhaar_encrypted = _aadhaar_cipher().encrypt(
+            normalized.encode("utf-8")
+        ).decode("utf-8")
+        self.aadhaar_last4 = normalized[-4:]
+        self.aadhaar_lookup_hash = _aadhaar_hmac(normalized)
+        # New submissions must not write Aadhaar into the legacy plaintext field.
+        self.aadhaar_number = ""
+
+    def get_aadhaar_number(self):
+        if not self.aadhaar_encrypted:
+            return None
+        return _aadhaar_cipher().decrypt(
+            self.aadhaar_encrypted.encode("utf-8")
+        ).decode("utf-8")
+
+    @staticmethod
+    def generate_aadhaar_lookup_hash(aadhaar_number):
+        return _aadhaar_hmac(aadhaar_number)
 
     operations_description = models.TextField(blank=True, default="")
 
@@ -155,6 +210,14 @@ class VendorProfile(models.Model):
         Operation,
         related_name='vendors',
         blank=True
+    )
+
+    # Parties this vendor is authorised to operate for. Admin-created parties
+    # can be assigned to one or more vendors through the admin workflow.
+    parties = models.ManyToManyField(
+        "Party",
+        related_name="authorised_vendors",
+        blank=True,
     )
 
     status = models.CharField(
@@ -247,6 +310,160 @@ class VendorReview(models.Model):
             f'{self.vendor.company_name} - '
             f'{self.get_decision_display()}'
         )
+
+
+# =========================================================
+# PARTY / CONTRACTOR MASTER
+# =========================================================
+
+class Party(models.Model):
+    """Contractor, transporter or other operating party at the plant.
+
+    vendor is nullable so Admin can create centrally managed parties. A party
+    owned by a vendor is restricted to that vendor by the views/forms layer.
+    """
+
+    class Categories(models.TextChoices):
+        PMCC = "PMCC", "PMCC"
+        HAULAGE = "HAULAGE", "Haulage"
+        TRANSPORTER = "TRANSPORTER", "Transporter"
+        SECURITY = "SECURITY", "Security"
+        MAINTENANCE = "MAINTENANCE", "Maintenance"
+        OTHER = "OTHER", "Other"
+
+    class PartyTypes(models.TextChoices):
+        CONTRACTOR = "CONTRACTOR", "Contractor"
+        TRANSPORTER = "TRANSPORTER", "Transporter"
+        SERVICE_PROVIDER = "SERVICE_PROVIDER", "Service Provider"
+        OTHER = "OTHER", "Other"
+
+    vendor = models.ForeignKey(
+        VendorProfile,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="owned_parties",
+        help_text="Leave blank for a centrally managed Admin party.",
+    )
+    category_type = models.CharField(max_length=20, choices=Categories.choices)
+    sap_code = models.CharField(max_length=40, unique=True, null=True, blank=True, default=None)
+    name = models.CharField(max_length=200)
+    email = models.EmailField(blank=True, default="")
+    phone = models.CharField(max_length=15, blank=True, default="")
+    party_type = models.CharField(
+        max_length=25, choices=PartyTypes.choices, default=PartyTypes.CONTRACTOR
+    )
+    address = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_parties",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Sources(models.TextChoices):
+        PARTY_MASTER = "PARTY_MASTER", "Party Master"
+        SELF_REGISTERED = "SELF_REGISTERED", "Self Registered"
+
+    origin_source = models.CharField(
+        max_length=20,
+        choices=Sources.choices,
+        default=Sources.PARTY_MASTER,
+    )
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [models.Index(fields=["vendor", "name"])]
+
+    def __str__(self):
+        return f"{self.name} ({self.sap_code or self.get_category_type_display()})"
+
+
+# =========================================================
+# TT / TRUCK MASTER
+# =========================================================
+
+class TTMaster(models.Model):
+    """Tanker truck registered against a Party."""
+
+    party = models.ForeignKey(
+        Party, on_delete=models.PROTECT, related_name="trucks"
+    )
+    tt_number = models.CharField(max_length=30, unique=True)
+    capacity = models.CharField(max_length=40, blank=True, default="")
+    engine_number = models.CharField(max_length=80, blank=True, default="")
+    chassis_number = models.CharField(max_length=80, blank=True, default="")
+    calibration_date = models.DateField(null=True, blank=True)
+    fitness_validity = models.DateField(null=True, blank=True)
+    green_card_status = models.CharField(max_length=30, blank=True, default="")
+    valid_from = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_trucks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["tt_number"]
+        indexes = [models.Index(fields=["party", "tt_number"])]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        errors = {}
+        if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
+            errors["valid_until"] = "Truck validity end date cannot be before its start date."
+        if self.calibration_date and self.fitness_validity and self.fitness_validity < self.calibration_date:
+            errors["fitness_validity"] = "Fitness validity cannot be before the calibration date."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.tt_number} - {self.party.name}"
+
+
+# =========================================================
+# CONFIGURABLE ENTITY / DROPDOWN MASTER
+# =========================================================
+
+class EntityMaster(models.Model):
+    """Admin-managed choices used by worker and gate-pass forms."""
+
+    class Categories(models.TextChoices):
+        WORKER_TYPE = "WORKER_TYPE", "Worker Type"
+        DESIGNATION = "DESIGNATION", "Designation"
+        SKILL_CATEGORY = "SKILL_CATEGORY", "Skill Category"
+        CARD_TYPE = "CARD_TYPE", "Card Type"
+        OTHER = "OTHER", "Other"
+
+    category = models.CharField(max_length=30, choices=Categories.choices)
+    name = models.CharField(max_length=120)
+    code = models.SlugField(max_length=140, blank=True, default="")
+    description = models.CharField(max_length=255, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "display_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["category", "name"], name="uniq_entity_category_name"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.get_category_display()} - {self.name}"
 
 
 # =========================================================
@@ -417,11 +634,14 @@ class Worker(models.Model):
         SUPERVISOR = 'SUPERVISOR', 'Supervisor'
         DRIVER = 'DRIVER', 'Driver'
         HELPER = 'HELPER', 'Helper'
+        BOTH = 'BOTH', 'Driver & Helper'
         OTHER = 'OTHER', 'Other'
 
     vendor = models.ForeignKey(
         VendorProfile,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name='workers'
     )
 
@@ -432,6 +652,28 @@ class Worker(models.Model):
     )
 
     full_name = models.CharField(max_length=160)
+
+    # Additional worker identity and contact details.
+    father_name = models.CharField(max_length=160, blank=True, default="")
+    email = models.EmailField(blank=True, default="")
+    identity_mark = models.CharField(max_length=255, blank=True, default="")
+    skill_category = models.CharField(max_length=120, blank=True, default="")
+    skill_entity = models.ForeignKey(
+        EntityMaster,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="workers_with_skill",
+        limit_choices_to={"category": EntityMaster.Categories.SKILL_CATEGORY},
+    )
+    designation_entity = models.ForeignKey(
+        EntityMaster,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="workers_with_designation",
+        limit_choices_to={"category": EntityMaster.Categories.DESIGNATION},
+    )
 
     photo = models.ImageField(
         upload_to=worker_photo_path,
@@ -698,6 +940,193 @@ class WorkerDocument(models.Model):
 
 
 # =========================================================
+# WORKER MEDICAL RECORDS
+# =========================================================
+
+class WorkerMedicalRecord(models.Model):
+    """Restricted medical screening and fitness metadata for a worker."""
+
+    class TestStatus(models.TextChoices):
+        NOT_RECORDED = "NOT_RECORDED", "Not recorded"
+        COMPLETED = "COMPLETED", "Completed"
+        NOT_REQUIRED = "NOT_REQUIRED", "Not required"
+
+    worker = models.ForeignKey(Worker, on_delete=models.CASCADE, related_name="medical_records")
+    hiv_test_status = models.CharField(max_length=20, choices=TestStatus.choices, default=TestStatus.NOT_RECORDED)
+    hiv_test_date = models.DateField(null=True, blank=True)
+    eyesight_result = models.CharField(max_length=120, blank=True, default="")
+    eyesight_checkup_date = models.DateField(null=True, blank=True)
+    medical_fitness_from = models.DateField(null=True, blank=True)
+    medical_fitness_until = models.DateField(null=True, blank=True)
+    medical_fitness_document = models.FileField(upload_to="private/worker_medical/", blank=True, validators=[FileExtensionValidator(allowed_extensions=ALLOWED_DOCUMENT_EXTENSIONS), validate_document_size])
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="worker_medical_records")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self):
+        """Validate medical fitness dates. File validators run on model validation."""
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if (
+            self.medical_fitness_from
+            and self.medical_fitness_until
+            and self.medical_fitness_until < self.medical_fitness_from
+        ):
+            raise ValidationError({
+                "medical_fitness_until":
+                    "Medical fitness end date cannot be before its start date."
+            })
+
+    def __str__(self):
+        return f"Medical record - {self.worker.worker_code}"
+
+
+# =========================================================
+# WORKER POLICE VERIFICATION HISTORY
+# =========================================================
+
+class WorkerVerification(models.Model):
+    class Status(models.TextChoices):
+        NOT_SUBMITTED = "NOT_SUBMITTED", "Not submitted"
+        PENDING = "PENDING", "Pending verification"
+        VERIFIED = "VERIFIED", "Verified"
+        REJECTED = "REJECTED", "Rejected"
+        EXPIRED = "EXPIRED", "Expired"
+
+    worker = models.ForeignKey(Worker, on_delete=models.CASCADE, related_name="verifications")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NOT_SUBMITTED)
+    police_station = models.CharField(max_length=160, blank=True, default="")
+    reference_name = models.CharField(max_length=160, blank=True, default="")
+    reference_number = models.CharField(max_length=100, blank=True, default="")
+    valid_from = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    document = models.FileField(upload_to="private/worker_verification/", blank=True, validators=[FileExtensionValidator(allowed_extensions=ALLOWED_DOCUMENT_EXTENSIONS), validate_document_size])
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="worker_verifications")
+    remarks = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
+            raise ValidationError({"valid_until": "Verification end date cannot be before its start date."})
+
+    def __str__(self):
+        return f"Police verification - {self.worker.worker_code}"
+
+
+# =========================================================
+# WORKER TRAINING HISTORY
+# =========================================================
+
+class WorkerTraining(models.Model):
+    class TrainingTypes(models.TextChoices):
+        HGV = "HGV", "HGV Training"
+        OISD = "OISD", "OISD Training"
+        OTHER = "OTHER", "Other Training"
+
+    worker = models.ForeignKey(Worker, on_delete=models.CASCADE, related_name="trainings")
+    training_type = models.CharField(max_length=20, choices=TrainingTypes.choices)
+    training_name = models.CharField(max_length=160, blank=True, default="")
+    certificate_number = models.CharField(max_length=100, blank=True, default="")
+    valid_from = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    document = models.FileField(upload_to="private/worker_training/", blank=True, validators=[FileExtensionValidator(allowed_extensions=ALLOWED_DOCUMENT_EXTENSIONS), validate_document_size])
+    remarks = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
+            raise ValidationError({"valid_until": "Training end date cannot be before its start date."})
+
+    def __str__(self):
+        return f"{self.get_training_type_display()} - {self.worker.worker_code}"
+
+
+# =========================================================
+# WORKER DRIVING LICENCE RECORDS
+# =========================================================
+
+class WorkerDrivingLicence(models.Model):
+    worker = models.ForeignKey(Worker, on_delete=models.CASCADE, related_name="driving_licences")
+    licence_number = models.CharField(max_length=60)
+    issuing_rto = models.CharField(max_length=160, blank=True, default="")
+    issue_date = models.DateField(null=True, blank=True)
+    valid_from = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    vehicle_classes = models.CharField(max_length=120, blank=True, default="")
+    document = models.FileField(upload_to="private/worker_licences/", blank=True, validators=[FileExtensionValidator(allowed_extensions=ALLOWED_DOCUMENT_EXTENSIONS), validate_document_size])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
+            raise ValidationError({"valid_until": "Licence end date cannot be before its start date."})
+
+    def __str__(self):
+        return f"{self.licence_number} - {self.worker.worker_code}"
+
+
+# =========================================================
+# WORKER ASSIGNMENTS / PARTY / ORDER / TRUCK
+# =========================================================
+
+class WorkerAssignment(models.Model):
+    class CardTypes(models.TextChoices):
+        LIMITED = "LIMITED", "Limited"
+        TEMPORARY = "TEMPORARY", "Temporary"
+        PERMANENT = "PERMANENT", "Permanent"
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        COMPLETED = "COMPLETED", "Completed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    worker = models.ForeignKey(Worker, on_delete=models.CASCADE, related_name="assignments")
+    party = models.ForeignKey(
+        "Party", on_delete=models.PROTECT, null=True, blank=True, related_name="worker_assignments"
+    )
+    truck = models.ForeignKey(
+        "TTMaster", on_delete=models.PROTECT, null=True, blank=True, related_name="worker_assignments"
+    )
+    # Legacy snapshot fields retained so existing records and templates continue to work.
+    party_name = models.CharField(max_length=200, blank=True, default="")
+    order_number = models.CharField(max_length=100, blank=True, default="")
+    truck_number = models.CharField(max_length=30, blank=True, default="")
+    card_type = models.CharField(max_length=20, choices=CardTypes.choices, default=CardTypes.LIMITED)
+    officer_in_charge = models.ForeignKey("EmployeeProfile", on_delete=models.SET_NULL, null=True, blank=True, related_name="worker_assignments")
+    valid_from = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
+            raise ValidationError({"valid_until": "Assignment end date cannot be before its start date."})
+
+    def __str__(self):
+        return f"{self.worker.worker_code} - {self.order_number or 'Assignment'}"
+
+
+# =========================================================
 # GATE PASS APPLICATION
 # =========================================================
 
@@ -728,6 +1157,14 @@ class GatePassApplication(models.Model):
         Worker,
         on_delete=models.PROTECT,
         related_name='pass_applications'
+    )
+
+    assignment = models.ForeignKey(
+        "WorkerAssignment",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="pass_applications",
     )
 
     pass_type = models.CharField(
@@ -921,3 +1358,56 @@ class EmployeeProfile(models.Model):
 
     def __str__(self):
         return f'{self.employee_id} - {self.user.full_name}'
+
+
+# =========================================================
+# BLACKLIST AND SUSPENSION REGISTERS
+# =========================================================
+
+class BlacklistRecord(models.Model):
+    """Auditable blacklist entry for a party or an individual worker."""
+    party = models.ForeignKey(Party, on_delete=models.PROTECT, null=True, blank=True, related_name='blacklist_records')
+    worker = models.ForeignKey(Worker, on_delete=models.PROTECT, null=True, blank=True, related_name='blacklist_records')
+    reason = models.TextField()
+    remarks = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='created_blacklist_records')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    reverted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='reverted_blacklist_records')
+    reverted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.CheckConstraint(condition=(models.Q(party__isnull=False, worker__isnull=True) | models.Q(party__isnull=True, worker__isnull=False)), name='blacklist_exactly_one_subject')]
+
+    def __str__(self):
+        return f"Blacklist: {self.party or self.worker}"
+
+
+class SuspensionRecord(models.Model):
+    """Time-bounded suspension entry for a party or worker."""
+    party = models.ForeignKey(Party, on_delete=models.PROTECT, null=True, blank=True, related_name='suspension_records')
+    worker = models.ForeignKey(Worker, on_delete=models.PROTECT, null=True, blank=True, related_name='suspension_records')
+    reason = models.TextField()
+    start_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    remarks = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='created_suspension_records')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    reinstated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='reinstated_suspension_records')
+    reinstated_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.CheckConstraint(condition=(models.Q(party__isnull=False, worker__isnull=True) | models.Q(party__isnull=True, worker__isnull=False)), name='suspension_exactly_one_subject')]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.end_date and self.end_date < self.start_date:
+            raise ValidationError({'end_date': 'Suspension end date cannot be before start date.'})
+
+    def __str__(self):
+        return f"Suspension: {self.party or self.worker}"

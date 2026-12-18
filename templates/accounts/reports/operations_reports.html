@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block title %}{{ report_title }} | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">TRANSACTIONS / REPORT</span>
+            <h1 style="margin:2px 0;">{{ report_title }}</h1>
+        </div>
+        {% if generated and rows %}
+        <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-light" onclick="window.print()">Print</button>
+            <a class="btn-primary" href="?report={{ report_type }}&ledger_mode={{ ledger_mode }}&from_date={{ from_date|urlencode }}&to_date={{ to_date|urlencode }}&export=csv">
+                Export CSV
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="ef-card">
+        <div class="ef-bar">{{ report_title|upper }}</div>
+        <div class="ef-body">
+            <form method="get">
+                <input type="hidden" name="report" value="{{ report_type }}">
+                <input type="hidden" name="generate" value="1">
+
+                {% if report_type == 'driver_helper_ledger' or report_type == 'contract_guard_ledger' %}
+                <div class="rep-radio-row">
+                    <label class="rep-radio-opt">
+                        <input type="radio" name="ledger_mode" value="TEMPORARY" {% if ledger_mode == 'TEMPORARY' %}checked{% endif %}>
+                        <span>Temporary</span>
+                    </label>
+                    <label class="rep-radio-opt">
+                        <input type="radio" name="ledger_mode" value="LIMITED" {% if ledger_mode == 'LIMITED' %}checked{% endif %}>
+                        <span>Limited(PERM)</span>
+                    </label>
+                </div>
+                {% endif %}
+
+                {% if report_type != 'party_master' %}
+                <div class="rep-date-grid">
+                    <div class="ef-field">
+                        <label>From Date <span class="req">*</span></label>
+                        <input type="date" name="from_date" value="{{ from_date }}">
+                    </div>
+                    <div class="ef-field">
+                        <label>To Date <span class="req">*</span></label>
+                        <input type="date" name="to_date" value="{{ to_date }}">
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="rep-divider"></div>
+
+                <button type="submit" class="rep-gen-btn">Generate</button>
+            </form>
+        </div>
+    </div>
+
+    {% if generated %}
+    <div class="ef-card">
+        <div class="ef-bar">{{ report_title|upper }} ({{ rows|length }})</div>
+        <div class="ef-body" style="padding:0;">
+            <div class="table-scroll">
+                <table class="data-table rep-table">
+                    <thead>
+                        <tr>
+                            {% for col in columns %}
+                                <th>{{ col }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                        <tr>
+                            {% for cell in row %}
+                                <td>{{ cell }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="{{ columns|length }}" class="empty-state">No records found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<style>
+.compact-pass-page { max-width: 1280px; }
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-body { padding: 14px; }
+.rep-radio-row {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    margin-bottom: 14px;
+}
+.rep-radio-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    cursor: pointer;
+}
+.rep-date-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 260px));
+    gap: 14px;
+}
+.ef-field {
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 6px 11px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.ef-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    margin: 0;
+}
+.ef-field .req { color: #dc2626; }
+.ef-field input {
+    width: 100%;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 2px 0 !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #0f172a;
+    box-shadow: none !important;
+}
+.rep-divider {
+    height: 1px;
+    background: #d1d5db;
+    margin: 14px 0 16px;
+}
+.rep-gen-btn {
+    background: #f28c28;
+    color: #ffffff;
+    border: none;
+    border-radius: 5px;
+    padding: 8px 20px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.rep-gen-btn:hover { background: #e07814; }
+.rep-table th, .rep-table td { padding: 9px 11px !important; font-size: 12px !important; }
+@media (max-width: 640px) {
+    .rep-date-grid { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,872 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ heading }} | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">TRANSACTIONS / APPLY FOR PASS</span>
+            <h1 style="margin:2px 0;">{{ heading }}</h1>
+        </div>
+    </div>
+
+    <!-- ID / 12-DIGIT BAR (AUTO-VERIFIES AT 12 DIGITS WITH GREEN TICK) -->
+    <div class="ef-card">
+        <div class="ef-bar">ENTER 12-DIGIT ID NUMBER</div>
+        <div class="ef-body ef-aadhaar-grid">
+            <div class="ef-aadhaar-wrap">
+                <div class="ef-input-icon-wrap" id="aadhaarBoxWrap">
+                    <input id="aadhaarLookup"
+                           type="text"
+                           inputmode="numeric"
+                           maxlength="12"
+                           autocomplete="off"
+                           placeholder="Enter 12-digit ID number"
+                           value="{{ aadhaar }}">
+                    <span id="aadhaarTick" class="ef-tick" aria-hidden="true" hidden>✔</span>
+                    <span id="aadhaarCross" class="ef-cross" aria-hidden="true" hidden>✖</span>
+                </div>
+                <div id="aadhaarStatusBadge" class="ef-status-badge" hidden></div>
+            </div>
+
+            <div class="ef-field">
+                <label for="topIssueDate">Card Issue Date <span class="req">*</span></label>
+                <input type="date" id="topIssueDate" value="{% now 'Y-m-d' %}">
+            </div>
+
+            <div class="ef-field">
+                <label for="topCardType">Card Type</label>
+                <select id="topCardType">
+                    <option value="TEMPORARY">Temporary</option>
+                    <option value="LIMITED">Limited (PERM)</option>
+                    <option value="PERMANENT">Permanent</option>
+                </select>
+            </div>
+        </div>
+        <div id="lookupMessage" class="ef-help-bar" aria-live="polite">
+            Enter a 12-digit ID number — the form opens automatically.
+        </div>
+    </div>
+
+    <!-- MAIN FORM WITH STEP-BY-STEP SECTIONS ("Next" / "All Fields") -->
+    <div id="workerFormSection" {% if not aadhaar and not existing_worker %}hidden{% endif %}>
+        <form method="post"
+              enctype="multipart/form-data"
+              id="passMainForm"
+              data-is-vendor="{{ is_vendor_user|yesno:'true,false' }}"
+              data-auto-party-id="{{ vendor_default_party.pk|default:'' }}">
+            {% csrf_token %}
+            {{ form.aadhaar_number.as_hidden }}
+            <input type="hidden" name="worker_id" id="workerIdInput" value="{% if existing_worker %}{{ existing_worker.pk }}{% endif %}">
+            <input type="hidden" name="card_group" id="cardGroupInput" value="{{ card_group }}">
+
+            <!-- STEP 1: PERSONAL & WORK DETAILS -->
+            <div class="ef-card step-panel" data-step="1">
+                <div class="ef-bar">PERSONAL DETAILS (STEP 1 OF 3)</div>
+                <div class="ef-body">
+                    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+                    <div class="ef-grid-4">
+                        <div class="ef-field">
+                            <label for="partySelect">Party <span class="req">*</span></label>
+                            {% if is_vendor_user and vendor_default_party %}
+                                <input type="hidden" name="party" id="partySelect" value="{{ vendor_default_party.pk }}">
+                                <div class="ef-static-info">
+                                    <strong>{{ vendor_default_party.name }}</strong>
+                                    {% if vendor_default_party.sap_code %}· {{ vendor_default_party.sap_code }}{% endif %}
+                                </div>
+                            {% else %}
+                                <select name="party" id="partySelect">
+                                    <option value="">Select</option>
+                                    {% for p in parties %}
+                                        <option value="{{ p.pk }}"
+                                                data-vendor="{{ p.vendor_id|default:'' }}"
+                                                data-authorised="{% for v in p.authorised_vendors.all %}{{ v.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                                            {{ p.name }}{% if p.sap_code %} · {{ p.sap_code }}{% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            {% endif %}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_worker_type">Type <span class="req">*</span></label>
+                            {{ form.worker_type }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_full_name">Full Name <span class="req">*</span></label>
+                            {{ form.full_name }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_date_of_birth">DOB <span class="req">*</span></label>
+                            {{ form.date_of_birth }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_father_name">Father's Name <span class="req">*</span></label>
+                            {{ form.father_name }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_mobile">Phone Number <span class="req">*</span></label>
+                            {{ form.mobile }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_address">Address <span class="req">*</span></label>
+                            {{ form.address }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_identity_mark">Identity Mark</label>
+                            {{ form.identity_mark }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_gender">Gender <span class="req">*</span></label>
+                            {{ form.gender }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_blood_group">Blood Group <span class="req">*</span></label>
+                            {{ form.blood_group }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_designation">Designation <span class="req">*</span></label>
+                            {{ form.designation }}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_joining_date">Joining Date <span class="req">*</span></label>
+                            {{ form.joining_date }}
+                        </div>
+
+                        <div class="ef-field" id="truckFieldBox">
+                            <label for="truckSelect">Truck Number <span class="req" id="truckReqStar" hidden>*</span></label>
+                            <select name="truck" id="truckSelect">
+                                <option value="">Select</option>
+                            </select>
+                        </div>
+
+                        <div class="ef-field" id="dlNumberBox">
+                            <label for="dlNumberInput">DL Number <span class="req" id="dlReqStar" hidden>*</span></label>
+                            <input name="dl_number" id="dlNumberInput" placeholder="Driving Licence No">
+                        </div>
+
+                        <div class="ef-field" id="dlRtoBox">
+                            <label for="issuingRtoInput">Issuing RTO</label>
+                            <input name="issuing_rto" id="issuingRtoInput" placeholder="Issuing RTO">
+                        </div>
+
+                        <div class="ef-field" id="dlValidBox">
+                            <label for="dlValidUntilInput">DL Validity</label>
+                            <input type="date" name="dl_valid_until" id="dlValidUntilInput">
+                        </div>
+                    </div>
+
+                    <div class="step-footer">
+                        <div class="ef-footer-actions">
+                            <button type="button" class="ef-next-btn" data-next="2">Next</button>
+                            <button type="button" class="ef-all-btn" data-show-all>All Fields</button>
+                        </div>
+                        <small class="ef-req-note">Marked with * Are Required</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 2: MEDICAL, POLICE VERIFICATION, OISD & ASSIGNMENT -->
+            <div class="ef-card step-panel" data-step="2" hidden>
+                <div class="ef-bar">MEDICAL, VERIFICATION, OISD & ASSIGNMENT (STEP 2 OF 3)</div>
+                <div class="ef-body">
+                    <div class="ef-grid-4">
+                        <div class="ef-field">
+                            <label for="id_eye_sight">Eye Sight</label>
+                            <input id="id_eye_sight" name="eye_sight" value="OK" placeholder="OK">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_eye_checkup_date">Eye Checkup</label>
+                            <input id="id_eye_checkup_date" type="date" name="eye_checkup_date">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_health_checkup_from">Health Checkup From <span class="req">*</span></label>
+                            <input id="id_health_checkup_from" type="date" name="health_checkup_from">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_health_checkup_to">Health Checkup To <span class="req">*</span></label>
+                            <input id="id_health_checkup_to" type="date" name="health_checkup_to">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_police_verification">Police Verification</label>
+                            <select id="id_police_verification" name="police_verification">
+                                <option value="">Select</option>
+                                <option value="YES">Yes</option>
+                                <option value="NO">No</option>
+                            </select>
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_police_station">Police Station</label>
+                            <input id="id_police_station" name="police_station" placeholder="Police Station">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_pv_ref_number">Ref <span class="req">*</span></label>
+                            <input id="id_pv_ref_number" name="pv_ref_number" placeholder="Reference No">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_pv_valid_from">PV Valid From</label>
+                            <input id="id_pv_valid_from" type="date" name="pv_valid_from">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_pv_valid_to">PV Valid To</label>
+                            <input id="id_pv_valid_to" type="date" name="pv_valid_to">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_form_j">Form J</label>
+                            <select id="id_form_j" name="form_j">
+                                <option value="">Select</option>
+                                <option value="YES">Yes</option>
+                                <option value="NO">No</option>
+                            </select>
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_form_h">Form H</label>
+                            <select id="id_form_h" name="form_h">
+                                <option value="">Select</option>
+                                <option value="YES">Yes</option>
+                                <option value="NO">No</option>
+                            </select>
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_induction_training">Induction Training</label>
+                            <select id="id_induction_training" name="induction_training">
+                                <option value="">Select</option>
+                                <option value="YES">Yes</option>
+                                <option value="NO">No</option>
+                            </select>
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_induction_valid_to">Induction Valid To</label>
+                            <input id="id_induction_valid_to" type="date" name="induction_valid_to">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_oisd_valid_from">OISD-154 Valid From <span class="req">*</span></label>
+                            <input id="id_oisd_valid_from" type="date" name="oisd_valid_from" value="{% now 'Y-m-d' %}">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_oisd_valid_to">OISD-154 Valid To <span class="req">*</span></label>
+                            <input id="id_oisd_valid_to" type="date" name="oisd_valid_to">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="orderNumberInput">Order No <span class="req">*</span></label>
+                            <input name="order_number" id="orderNumberInput" placeholder="Order / Contract No">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="id_skill_category">Skill Category</label>
+                            <input id="id_skill_category" name="skill_category" placeholder="Skill Category">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="officerSelect">Officer Incharge <span class="req">*</span></label>
+                            <select name="officer" id="officerSelect">
+                                <option value="">Select</option>
+                                {% for o in officers %}
+                                    <option value="{{ o.pk }}">{{ o.employee_id }} · {{ o.user.full_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="validFromInput">Card Valid From <span class="req">*</span></label>
+                            <input type="date" name="valid_from" id="validFromInput" value="{% now 'Y-m-d' %}">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="validUntilInput">Card Valid Upto <span class="req">*</span></label>
+                            <input type="date" name="valid_until" id="validUntilInput">
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="cardTypeSelect">Card Type <span class="req">*</span></label>
+                            <select name="card_type" id="cardTypeSelect">
+                                <option value="TEMPORARY">Temporary</option>
+                                <option value="LIMITED">Limited (PERM)</option>
+                                <option value="PERMANENT">Permanent</option>
+                            </select>
+                        </div>
+
+                        {% if not is_vendor_user %}
+                        <div class="ef-field">
+                            <label for="vendorSelect">Vendor Account</label>
+                            <select name="vendor" id="vendorSelect">
+                                <option value="">Admin-managed</option>
+                                {% for v in vendors %}
+                                    <option value="{{ v.pk }}">{{ v.company_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="step-footer">
+                        <div class="ef-footer-actions">
+                            <button type="button" class="btn-light" data-prev="1">← Previous</button>
+                            <button type="button" class="ef-next-btn" data-next="3">Next</button>
+                            <button type="button" class="ef-all-btn" data-show-all>All Fields</button>
+                        </div>
+                        <small class="ef-req-note">Marked with * Are Required</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 3: UPLOAD PHOTO (WITH CAMERA) + GATE PASS APPLICATION -->
+            <div class="ef-card step-panel" data-step="3" hidden>
+                <div class="ef-bar">UPLOAD / CLICK PICTURE & GATE PASS APPLICATION (STEP 3 OF 3)</div>
+                <div class="ef-body">
+                    <div class="ef-grid-4 ef-mb-12">
+                        <div class="ef-field ef-span-2 ef-upload-card">
+                            <label for="id_photo">Upload Picture / Camera <span class="req">*</span></label>
+                            <div class="ef-photo-widget">{{ form.photo }}</div>
+                        </div>
+
+                        <div class="ef-field ef-span-2 ef-upload-card">
+                            <label for="id_supporting_doc">Upload Supporting Documents</label>
+                            <input type="file"
+                                   id="id_supporting_doc"
+                                   name="supporting_doc"
+                                   accept="image/*,.pdf"
+                                   data-no-webcam="1"
+                                   class="no-webcam">
+                        </div>
+                    </div>
+
+                    <div class="ef-pass-header">
+                        <strong>GATE PASS APPLICATION</strong>
+                        <label class="ef-pass-toggle">
+                            <input type="checkbox" id="applyPassToggle" name="apply_pass_now" value="1" checked>
+                            Submit to Officer immediately
+                        </label>
+                    </div>
+
+                    <div class="ef-grid-4" id="passFieldsWrap">
+                        <div class="ef-field">
+                            <label for="passTypeInput">Pass Type <span class="req">*</span></label>
+                            <select name="pass_type" id="passTypeInput">
+                                {% for value, label in pass_types %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="ef-field">
+                            <label for="reqStartInput">Requested From <span class="req">*</span></label>
+                            <input type="date" name="req_start_date" id="reqStartInput" min="{% now 'Y-m-d' %}" value="{% now 'Y-m-d' %}">
+                        </div>
+                        <div class="ef-field">
+                            <label for="reqEndInput">Requested Until (Max 1 Month / 30d) <span class="req">*</span></label>
+                            <input type="date" name="req_end_date" id="reqEndInput" min="{% now 'Y-m-d' %}">
+                        </div>
+                        <div class="ef-field">
+                            <label for="purposeInput">Purpose of Entry <span class="req">*</span></label>
+                            <input type="text" name="purpose" id="purposeInput" placeholder="Work / delivery / plant entry purpose">
+                        </div>
+                    </div>
+
+                    <div class="step-footer">
+                        <div class="ef-footer-actions">
+                            <button type="button" class="btn-light" data-prev="2">← Previous</button>
+                            <button type="button" class="ef-all-btn" data-show-all>All Fields</button>
+                            <button type="button" class="btn-light" id="resetNewBtn">Clear Form</button>
+                            <button type="submit" class="ef-next-btn ef-submit-btn">Save Worker & Apply for Pass</button>
+                        </div>
+                        <small class="ef-req-note">Marked with * Are Required</small>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>
+
+<style>
+.compact-pass-page { max-width: 1280px; }
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-body { padding: 12px 14px; }
+.ef-mb-12 { margin-bottom: 12px; }
+.ef-footer-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ef-submit-btn { padding: 9px 22px; }
+
+.ef-aadhaar-grid {
+    display: grid;
+    grid-template-columns: 2.2fr 1fr 1fr;
+    gap: 10px;
+    align-items: center;
+}
+.ef-aadhaar-wrap { display: flex; align-items: center; gap: 8px; }
+.ef-input-icon-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+.ef-input-icon-wrap input {
+    width: 100%;
+    height: 42px;
+    padding: 8px 38px 8px 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+}
+.ef-input-icon-wrap.is-valid input { border-color: #16a34a; }
+.ef-input-icon-wrap.is-invalid input { border-color: #dc2626; }
+.ef-tick, .ef-cross { position: absolute; right: 11px; font-size: 17px; font-weight: 900; pointer-events: none; }
+.ef-tick { color: #16a34a; }
+.ef-cross { color: #dc2626; }
+.ef-status-badge {
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+}
+.ef-status-badge.valid { background: #ecfdf5; border-color: #86efac; color: #15803d; }
+.ef-status-badge.blocked { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+.ef-help-bar { padding: 0 14px 10px; font-size: 12px; font-weight: 600; color: #475569; }
+
+.ef-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ef-span-2 { grid-column: span 2; }
+.ef-field {
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 6px 10px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.ef-field.is-disabled { background: #e9ecef; opacity: 0.65; }
+.ef-field label { font-size: 11px; font-weight: 700; color: #64748b; margin: 0; }
+.ef-field .req { color: #dc2626; }
+.ef-field input,
+.ef-field select,
+.ef-field textarea {
+    width: 100%;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 2px 0 !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #0f172a;
+    box-shadow: none !important;
+}
+.ef-field textarea { height: 28px !important; min-height: 28px !important; }
+.ef-field input[type="file"] { font-size: 11px !important; max-width: 100%; }
+.ef-static-info {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    padding: 4px 0;
+}
+.ef-upload-card { overflow: hidden; gap: 8px; padding: 10px 12px; }
+.ef-photo-widget { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ef-pass-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.ef-pass-header strong { font-size: 12px; color: #07539b; }
+.ef-pass-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.step-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid #d8dee6;
+}
+.ef-next-btn {
+    background: #f28c28;
+    color: #ffffff;
+    border: none;
+    border-radius: 5px;
+    padding: 8px 22px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.ef-all-btn {
+    background: transparent;
+    color: #dc2626;
+    border: none;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 6px 10px;
+}
+.ef-req-note { color: #dc2626; font-size: 11.5px; font-weight: 700; }
+
+@media (max-width: 1024px) {
+    .ef-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ef-aadhaar-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+    .ef-grid-4 { grid-template-columns: 1fr; }
+    .ef-span-2 { grid-column: span 1; }
+}
+</style>
+
+<script>
+(() => {
+    const input = document.getElementById('aadhaarLookup');
+    const boxWrap = document.getElementById('aadhaarBoxWrap');
+    const tick = document.getElementById('aadhaarTick');
+    const cross = document.getElementById('aadhaarCross');
+    const badge = document.getElementById('aadhaarStatusBadge');
+    const msg = document.getElementById('lookupMessage');
+    const section = document.getElementById('workerFormSection');
+    const saveHidden = document.querySelector('input[name=aadhaar_number]');
+    const workerIdInput = document.getElementById('workerIdInput');
+    const formEl = document.getElementById('passMainForm');
+
+    const topIssueDate = document.getElementById('topIssueDate');
+    const topCardType = document.getElementById('topCardType');
+    const validFromInput = document.getElementById('validFromInput');
+    const cardTypeSelect = document.getElementById('cardTypeSelect');
+
+    if (topIssueDate && validFromInput) {
+        topIssueDate.addEventListener('change', () => { validFromInput.value = topIssueDate.value; });
+    }
+    if (topCardType && cardTypeSelect) {
+        topCardType.addEventListener('change', () => { cardTypeSelect.value = topCardType.value; });
+        cardTypeSelect.addEventListener('change', () => { topCardType.value = cardTypeSelect.value; });
+    }
+
+    const stepPanels = [...document.querySelectorAll('.step-panel')];
+    function goToStep(stepNum) {
+        stepPanels.forEach((p) => { p.hidden = String(p.dataset.step) !== String(stepNum); });
+        if (typeof window.initWebcamUploads === 'function') window.initWebcamUploads();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function showAllSteps() {
+        stepPanels.forEach((p) => { p.hidden = false; });
+        if (typeof window.initWebcamUploads === 'function') window.initWebcamUploads();
+    }
+    document.querySelectorAll('[data-next]').forEach((btn) => {
+        btn.addEventListener('click', () => goToStep(btn.dataset.next));
+    });
+    document.querySelectorAll('[data-prev]').forEach((btn) => {
+        btn.addEventListener('click', () => goToStep(btn.dataset.prev));
+    });
+    document.querySelectorAll('[data-show-all]').forEach((btn) => {
+        btn.addEventListener('click', showAllSteps);
+    });
+
+    const workerTypeSelect = formEl ? formEl.querySelector('[name="worker_type"]') : null;
+    const truckSelect = document.getElementById('truckSelect');
+    const truckFieldBox = document.getElementById('truckFieldBox');
+    const truckReqStar = document.getElementById('truckReqStar');
+    const dlNumberInput = document.getElementById('dlNumberInput');
+    const issuingRtoInput = document.getElementById('issuingRtoInput');
+    const dlValidUntilInput = document.getElementById('dlValidUntilInput');
+    const dlNumberBox = document.getElementById('dlNumberBox');
+    const dlRtoBox = document.getElementById('dlRtoBox');
+    const dlValidBox = document.getElementById('dlValidBox');
+    const dlReqStar = document.getElementById('dlReqStar');
+    const cardGroupInput = document.getElementById('cardGroupInput');
+    const currentCardGroup = cardGroupInput ? cardGroupInput.value : '';
+
+    function syncDriverFields() {
+        const wt = workerTypeSelect ? workerTypeSelect.value : '';
+        const isDriver = (wt === 'DRIVER' || wt === 'BOTH') || (!wt && currentCardGroup === 'driver-helper');
+        const isDriverOrHelper = (wt === 'DRIVER' || wt === 'HELPER' || wt === 'BOTH') || (!wt && currentCardGroup === 'driver-helper');
+
+        if (truckSelect && truckFieldBox) {
+            truckSelect.disabled = !isDriverOrHelper;
+            truckSelect.required = isDriver;
+            truckFieldBox.classList.toggle('is-disabled', !isDriverOrHelper);
+            if (truckReqStar) truckReqStar.hidden = !isDriver;
+            if (!isDriverOrHelper) truckSelect.value = '';
+        }
+
+        [
+            { el: dlNumberInput, box: dlNumberBox, req: isDriver },
+            { el: issuingRtoInput, box: dlRtoBox, req: false },
+            { el: dlValidUntilInput, box: dlValidBox, req: false },
+        ].forEach(({ el, box, req }) => {
+            if (!el || !box) return;
+            el.disabled = !isDriver;
+            el.required = req;
+            box.classList.toggle('is-disabled', !isDriver);
+            if (!isDriver) el.value = '';
+        });
+        if (dlReqStar) dlReqStar.hidden = !isDriver;
+    }
+
+    if (workerTypeSelect) {
+        workerTypeSelect.addEventListener('change', syncDriverFields);
+        syncDriverFields();
+    }
+
+    function setField(name, val) {
+        const el = formEl ? formEl.querySelector('[name="' + name + '"]') : null;
+        if (!el || el.type === 'file') return;
+        el.value = val !== undefined && val !== null ? String(val) : '';
+    }
+
+    const party = document.getElementById('partySelect');
+    const vendor = document.getElementById('vendorSelect');
+    const isVendorUser = formEl ? formEl.dataset.isVendor === 'true' : false;
+    const autoPartyId = formEl ? (formEl.dataset.autoPartyId || '') : '';
+
+    async function loadTrucksForParty(partyId, preselectTruckId) {
+        if (!truckSelect) return;
+        truckSelect.innerHTML = '<option value="">Select</option>';
+        if (!partyId) return;
+        try {
+            const res = await fetch('/portal/masters/parties/' + encodeURIComponent(partyId) + '/trucks/', {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.success && Array.isArray(data.trucks)) {
+                data.trucks.forEach(t => {
+                    const o = document.createElement('option');
+                    o.value = t.id;
+                    o.textContent = t.tt_number + (t.capacity ? ' (' + t.capacity + ')' : '');
+                    if (preselectTruckId && String(t.id) === String(preselectTruckId)) o.selected = true;
+                    truckSelect.appendChild(o);
+                });
+            }
+        } catch (_) {}
+    }
+
+    function applyAutoParty() {
+        if (!party) return;
+        if (isVendorUser && autoPartyId) {
+            party.value = autoPartyId;
+            loadTrucksForParty(autoPartyId, null);
+        } else if (autoPartyId && !party.value) {
+            party.value = autoPartyId;
+            if (party.value === autoPartyId) {
+                loadTrucksForParty(autoPartyId, null);
+            }
+        }
+    }
+
+    function clearWorkerFields() {
+        if (!formEl) return;
+        [
+            'full_name', 'father_name', 'email', 'identity_mark', 'date_of_birth',
+            'gender', 'blood_group', 'mobile', 'address', 'worker_type',
+            'designation', 'joining_date', 'order_number', 'dl_number',
+            'issuing_rto', 'dl_valid_until'
+        ].forEach(f => setField(f, ''));
+        if (workerIdInput) workerIdInput.value = '';
+        if (currentCardGroup === 'driver-helper') setField('worker_type', 'DRIVER');
+        else if (currentCardGroup === 'contract-worker') setField('worker_type', 'CONTRACT');
+        applyAutoParty();
+        syncDriverFields();
+    }
+
+    let lastQueried = '';
+    async function runAadhaarLookup(digits) {
+        if (digits === lastQueried) return;
+        lastQueried = digits;
+
+        boxWrap.classList.remove('is-valid', 'is-invalid');
+        tick.hidden = true;
+        cross.hidden = true;
+        badge.hidden = false;
+        badge.className = 'ef-status-badge';
+        badge.textContent = 'Checking\u2026';
+        msg.style.color = '#475569';
+        msg.textContent = 'Verifying ID number\u2026';
+
+        try {
+            const u = new URL('{% url "admin_aadhaar_lookup" %}', location.origin);
+            u.searchParams.set('aadhaar', digits);
+            const r = await fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const d = await r.json();
+            if (!r.ok || !d.success) throw new Error(d.message || 'Lookup failed');
+
+            if (d.blocked) {
+                boxWrap.classList.add('is-invalid');
+                cross.hidden = false;
+                badge.className = 'ef-status-badge blocked';
+                badge.textContent = d.block_type;
+                msg.style.color = '#dc2626';
+                msg.textContent = d.message;
+                section.hidden = true;
+                return;
+            }
+
+            boxWrap.classList.add('is-valid');
+            tick.hidden = false;
+            badge.className = 'ef-status-badge valid';
+            if (saveHidden) saveHidden.value = digits;
+
+            if (d.found && d.worker_data) {
+                badge.textContent = 'Existing (' + d.worker_code + ')';
+                msg.style.color = '#15803d';
+                msg.textContent = d.message;
+                if (workerIdInput) workerIdInput.value = d.worker_id;
+                const wd = d.worker_data;
+                Object.keys(wd).forEach(k => {
+                    if (!['party_id', 'truck_id', 'vendor_id', 'officer_id', 'card_type'].includes(k)) setField(k, wd[k]);
+                });
+                syncDriverFields();
+                if (isVendorUser && autoPartyId) {
+                    party.value = autoPartyId;
+                    await loadTrucksForParty(autoPartyId, wd.truck_id);
+                } else if (wd.party_id) {
+                    setField('party', wd.party_id);
+                    await loadTrucksForParty(wd.party_id, wd.truck_id);
+                } else {
+                    applyAutoParty();
+                }
+                if (wd.vendor_id) setField('vendor', wd.vendor_id);
+                if (wd.officer_id) setField('officer', wd.officer_id);
+                if (wd.card_type) {
+                    setField('card_type', wd.card_type);
+                    if (topCardType) topCardType.value = wd.card_type;
+                }
+            } else {
+                badge.textContent = 'ID Number is Valid';
+                msg.style.color = '#15803d';
+                msg.textContent = 'ID verified. Complete Step 1 \u2192 Next \u2192 Step 2 \u2192 Next \u2192 Step 3.';
+                clearWorkerFields();
+            }
+
+            section.hidden = false;
+            goToStep(1);
+        } catch (e) {
+            boxWrap.classList.add('is-invalid');
+            cross.hidden = false;
+            badge.className = 'ef-status-badge blocked';
+            badge.textContent = 'Error';
+            msg.style.color = '#dc2626';
+            msg.textContent = e.message;
+        }
+    }
+
+    if (input) {
+        input.addEventListener('input', () => {
+            const digits = input.value.replace(/\D/g, '').slice(0, 12);
+            input.value = digits;
+            if (digits.length === 12) {
+                runAadhaarLookup(digits);
+            } else {
+                lastQueried = '';
+                boxWrap.classList.remove('is-valid', 'is-invalid');
+                tick.hidden = true; cross.hidden = true; badge.hidden = true; section.hidden = true;
+                msg.style.color = '#475569';
+                msg.textContent = 'Enter all 12 digits (' + digits.length + '/12) to open the form.';
+            }
+        });
+    }
+
+    if (party && party.tagName === 'SELECT') {
+        party.addEventListener('change', async () => {
+            const opt = party.selectedOptions[0];
+            if (vendor && opt) {
+                const owner = opt.dataset.vendor || '';
+                const allowed = (opt.dataset.authorised || '').split(',').filter(Boolean);
+                let first = '';
+                [...vendor.options].forEach(o => {
+                    if (!o.value) { o.hidden = false; return; }
+                    const ok = owner ? o.value === owner : allowed.includes(o.value);
+                    o.hidden = !ok;
+                    if (ok && !first) first = o.value;
+                });
+                vendor.value = (owner || allowed.length) ? (owner || first) : '';
+            }
+            await loadTrucksForParty(party.value, null);
+        });
+    }
+
+    const toggle = document.getElementById('applyPassToggle');
+    const wrap = document.getElementById('passFieldsWrap');
+    function syncPassToggle() {
+        if (!toggle || !wrap) return;
+        const enabled = toggle.checked;
+        wrap.hidden = !enabled;
+        wrap.querySelectorAll('input, select, textarea').forEach(el => {
+            el.disabled = !enabled;
+        });
+    }
+    if (toggle) {
+        toggle.addEventListener('change', syncPassToggle);
+        syncPassToggle();
+    }
+
+    const resetBtn = document.getElementById('resetNewBtn');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            clearWorkerFields();
+            if (input) { input.value = ''; input.focus(); }
+            lastQueried = '';
+            boxWrap.classList.remove('is-valid', 'is-invalid');
+            tick.hidden = true; cross.hidden = true; badge.hidden = true; section.hidden = true;
+        });
+    }
+
+    applyAutoParty();
+
+    if (input && /^\d{12}$/.test(input.value.trim())) {
+        boxWrap.classList.add('is-valid');
+        tick.hidden = false;
+        badge.hidden = false;
+        badge.className = 'ef-status-badge valid';
+        badge.textContent = 'ID Number is Valid';
+        if (saveHidden && workerIdInput && !workerIdInput.value) saveHidden.value = input.value.trim();
+        goToStep(1);
+    }
+})();
+</script>
+{% endblock %}

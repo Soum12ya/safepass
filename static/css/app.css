@@ -1400,3 +1400,137 @@ body:not(.admin-shell-body) .footer {
         padding: 12px 8px !important;
     }
 }
+
+/* =========================================================
+   ACCESSIBILITY, CONSISTENCY AND FINAL RESPONSIVE POLISH
+   Added without removing existing page-specific styles.
+   ========================================================= */
+
+/* Keyboard skip link added in templates/base.html */
+.skip-link {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 20000;
+    padding: 11px 16px;
+    color: #fff;
+    background: var(--blue-dark, #063C73);
+    border: 2px solid var(--orange, #F47721);
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    transform: translateY(-160%);
+    transition: transform .18s ease;
+}
+.skip-link:focus {
+    transform: translateY(0);
+    outline: 3px solid rgba(244,119,33,.35);
+    outline-offset: 2px;
+}
+
+/* Visible keyboard focus across links, buttons and form controls */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid rgba(244,119,33,.65);
+    outline-offset: 2px;
+}
+:where(input, select, textarea):focus-visible {
+    border-color: var(--blue, #07539B);
+}
+
+/* Consistent disabled and busy states */
+button:disabled,
+.btn:disabled,
+.primary:disabled,
+.secondary:disabled,
+[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: .62;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* Prevent long identifiers and uploaded filenames from breaking layouts */
+:where(.content, .content-card, .profile-card, .detail-item,
+       .dashboard-card, .stat-card, .status, .alert) {
+    overflow-wrap: anywhere;
+}
+:where(input, select, textarea) {
+    max-width: 100%;
+}
+textarea {
+    line-height: 1.55;
+}
+
+/* Make form validation and required indicators easier to distinguish */
+:where(.errorlist, .form-error, .field-error, .form-errors) {
+    line-height: 1.5;
+}
+[aria-invalid="true"] {
+    border-color: var(--danger, #D93636) !important;
+    box-shadow: 0 0 0 2px rgba(217,54,54,.08);
+}
+
+/* Touch-friendly controls on phones; 16px also prevents iOS input zoom */
+@media (max-width: 768px) {
+    :where(input:not([type="checkbox"]):not([type="radio"]),
+           select, textarea) {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    :where(button, .btn, .primary, .secondary) {
+        min-height: 44px;
+    }
+
+    .main-content {
+        min-width: 0;
+    }
+
+    .auth .panel {
+        min-width: 0;
+    }
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+/* Improve contrast and legibility when the browser is in high-contrast mode */
+@media (forced-colors: active) {
+    :where(.btn, .primary, .secondary, .status-pill, .badge) {
+        border: 1px solid ButtonText;
+    }
+    :where(a, button, input, select, textarea):focus-visible {
+        outline: 2px solid Highlight;
+    }
+}
+
+/* Keep print output free of portal navigation and decorative backgrounds.
+   The dedicated gate_pass_pdf template can override these rules if needed. */
+@media print {
+    .page-background,
+    .topbar,
+    .mobile-app-header,
+    .admin-sidebar,
+    .footer,
+    .messages-container,
+    .skip-link {
+        display: none !important;
+    }
+
+    html, body, .shell, .main-content {
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+        box-shadow: none !important;
+    }
+}

@@ -1,809 +1,199 @@
-
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Employee Dashboard | IOCL Karnal{% endblock %}
+{% block title %}Employee Dashboard | E-SafePass{% endblock %}
 
 {% block content %}
+<section class="dash compact-pass-page">
 
-<section class="employee-dashboard">
-
-    <!-- HEADER -->
-    <div class="employee-dashboard-header">
+    <div class="dashhead emp-dashhead">
         <div>
-            <span class="employee-eyebrow">EMPLOYEE PORTAL</span>
-
-            <h1>
-                Welcome, {{ request.user.full_name }}
-            </h1>
-
-            <p>
-                IOCL Indane LPG Bottling Plant, Karnal.
-                Manage your assigned worker gate-pass applications.
-            </p>
+            <span class="orange">EMPLOYEE PORTAL</span>
+            <h1>Welcome, {{ request.user.full_name|default:request.user.email }}</h1>
+            <p>Manage your assigned worker gate-pass applications, blacklist records, and reports.</p>
         </div>
-    </div>
-
-    <!-- EMPLOYEE INFORMATION -->
-    <article class="employee-info-card">
-
-        <div class="employee-info-heading">
-            <div>
-                <h2>Employee Information</h2>
-                <p>Your registered IOCL employee profile.</p>
-            </div>
-
-            <span class="employee-profile-badge">
-                <span class="employee-online-dot"></span>
-                Active
-            </span>
-        </div>
-
-        <div class="employee-info-grid">
-
-            <div class="employee-info-item">
-                <span>EMPLOYEE CODE</span>
-                <strong>{{ employee.employee_id }}</strong>
-            </div>
-
-            <div class="employee-info-item">
-                <span>EMPLOYEE NAME</span>
-                <strong>{{ employee.user.full_name }}</strong>
-            </div>
-
-            <div class="employee-info-item">
-                <span>DEPARTMENT</span>
-                <strong>{{ employee.department|default:"—" }}</strong>
-            </div>
-
-            <div class="employee-info-item">
-                <span>DESIGNATION</span>
-                <strong>{{ employee.designation|default:"—" }}</strong>
-            </div>
-
-            <div class="employee-info-item">
-                <span>EMAIL</span>
-                <strong>{{ employee.user.email }}</strong>
-            </div>
-
-            <div class="employee-info-item">
-                <span>MOBILE</span>
-                <strong>{{ employee.mobile|default:"—" }}</strong>
-            </div>
-
-        </div>
-
-    </article>
-
-    <!-- APPLICATION STATISTICS -->
-    <div class="employee-stats-grid">
-
-        <article class="employee-stat-card employee-stat-blue">
-            <div class="employee-stat-top">
-                <span class="employee-stat-icon">01</span>
-                <span class="employee-stat-label">TOTAL APPLICATIONS</span>
-            </div>
-            <strong>{{ total_applications }}</strong>
-            <small>All assigned applications</small>
-        </article>
-
-        <article class="employee-stat-card employee-stat-orange">
-            <div class="employee-stat-top">
-                <span class="employee-stat-icon">02</span>
-                <span class="employee-stat-label">PENDING APPROVAL</span>
-            </div>
-            <strong>{{ pending_applications }}</strong>
-            <small>Awaiting your review</small>
-        </article>
-
-        <article class="employee-stat-card employee-stat-purple">
-            <div class="employee-stat-top">
-                <span class="employee-stat-icon">03</span>
-                <span class="employee-stat-label">RETURNED</span>
-            </div>
-            <strong>{{ returned_applications }}</strong>
-            <small>Returned for correction</small>
-        </article>
-
-        <article class="employee-stat-card employee-stat-green">
-            <div class="employee-stat-top">
-                <span class="employee-stat-icon">04</span>
-                <span class="employee-stat-label">APPROVED</span>
-            </div>
-            <strong>{{ approved_applications }}</strong>
-            <small>Approved applications</small>
-        </article>
-
-        <article class="employee-stat-card employee-stat-red">
-            <div class="employee-stat-top">
-                <span class="employee-stat-icon">05</span>
-                <span class="employee-stat-label">REJECTED</span>
-            </div>
-            <strong>{{ rejected_applications }}</strong>
-            <small>Rejected applications</small>
-        </article>
-
-    </div>
-
-    <!-- RECENT APPLICATIONS -->
-    <article class="employee-recent-card">
-
-        <div class="employee-section-heading">
-            <div>
-                <h2>Recent Applications</h2>
-                <p>
-                    Latest five gate-pass applications assigned to you.
-                </p>
-            </div>
-
-            <a href="{% url 'employee_applications' %}"
-               class="employee-view-all">
-                View All Applications →
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="{% url 'employee_applications' %}" class="emp-primary-btn">
+                Assigned Applications
+            </a>
+            <a href="{% url 'operations_reports' %}" class="btn-light">
+                Generate Report
             </a>
         </div>
+    </div>
 
-        <div class="employee-table-wrap">
+    <!-- RED / GREEN / AMBER / BLUE SUMMARY METRIC CARDS -->
+    <section class="emp-stats-grid">
+        <article class="emp-stat-card emp-blue">
+            <span class="emp-stat-label">01 · TOTAL APPLICATIONS</span>
+            <h3>{{ total_applications|default:0 }}</h3>
+            <p>All assigned applications</p>
+        </article>
 
-            <table class="employee-recent-table">
+        <article class="emp-stat-card emp-amber">
+            <span class="emp-stat-label">02 · PENDING APPROVAL</span>
+            <h3>{{ pending_applications|default:0 }}</h3>
+            <p>Awaiting your review</p>
+        </article>
 
-                <thead>
-                    <tr>
-                        <th>APPLICATION ID</th>
-                        <th>WORKER</th>
-                        <th>VENDOR</th>
-                        <th>PASS TYPE</th>
-                        <th>SUBMITTED</th>
-                        <th>STATUS</th>
-                        <th>ACTION</th>
-                    </tr>
-                </thead>
+        <article class="emp-stat-card emp-slate">
+            <span class="emp-stat-label">03 · RETURNED</span>
+            <h3>{{ returned_applications|default:0 }}</h3>
+            <p>Returned for correction</p>
+        </article>
 
-                <tbody>
+        <article class="emp-stat-card emp-green">
+            <span class="emp-stat-label">04 · APPROVED</span>
+            <h3>{{ approved_applications|default:0 }}</h3>
+            <p>Approved applications</p>
+        </article>
 
-                    {% for application in recent_applications %}
+        <article class="emp-stat-card emp-red">
+            <span class="emp-stat-label">05 · REJECTED</span>
+            <h3>{{ rejected_applications|default:0 }}</h3>
+            <p>Rejected applications</p>
+        </article>
+    </section>
 
+    <!-- RECENT APPLICATIONS TABLE (ORANGE HEADER CARD) -->
+    <div class="ef-card">
+        <div class="ef-bar ef-bar-split">
+            <span>RECENT APPLICATIONS</span>
+            <a href="{% url 'employee_applications' %}" class="ef-bar-link">View All Applications →</a>
+        </div>
+        <div class="ef-body" style="padding:0;">
+            <div class="table-scroll">
+                <table class="data-table ef-table">
+                    <thead>
                         <tr>
-
-                            <td class="employee-app-id">
-                                #{{ application.pk }}
-                            </td>
-
+                            <th>Application ID</th>
+                            <th>ID Last 4</th>
+                            <th>Worker</th>
+                            <th>Type</th>
+                            <th>Vendor</th>
+                            <th>Pass Type</th>
+                            <th>Submitted</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for application in recent_applications %}
+                        <tr>
+                            <td><b>#{{ application.pk }}</b></td>
+                            <td><span class="emp-id-chip">XXXX-XXXX-{{ application.worker.aadhaar_last4|default:"----" }}</span></td>
                             <td>
-                                <strong>
-                                    {{ application.worker.full_name }}
-                                </strong>
-                                <small>
-                                    {{ application.worker.worker_code }}
-                                </small>
+                                <strong>{{ application.worker.full_name }}</strong>
+                                <small style="display:block;color:#64748b;">{{ application.worker.worker_code }}</small>
                             </td>
-
+                            <td>{{ application.worker.get_worker_type_display|upper }}</td>
                             <td>
-                                {{ application.worker.vendor.company_name }}
-                            </td>
-
-                            <td>
-                                {{ application.get_pass_type_display }}
-                            </td>
-
-                            <td>
-                                {% if application.submitted_at %}
-                                    {{ application.submitted_at|date:"d M Y, h:i A" }}
+                                {% if application.vendor %}
+                                    {{ application.vendor.company_name }}
+                                {% elif application.party %}
+                                    {{ application.party.name }}
                                 {% else %}
                                     —
                                 {% endif %}
                             </td>
-
+                            <td>{{ application.get_pass_type_display }}</td>
+                            <td>{{ application.created_at|date:"d M Y, h:i A" }}</td>
                             <td>
-                                <span class="employee-status status-{{ application.status|lower }}">
-                                    {{ application.get_status_display }}
-                                </span>
-                            </td>
-
-                            <td>
-
-                                {% if application.status == 'APPROVED' and application.issued_pass and application.issued_pass.is_active %}
-
-                                    <a
-                                        href="{% url 'gate_pass_pdf' application.issued_pass.pk %}"
-                                        class="employee-pass-button"
-                                        target="_blank"
-                                        rel="noopener"
-                                    >
-                                        <span>View Pass</span>
-                                        <span>↗</span>
-                                    </a>
-
+                                {% if application.status == 'APPROVED' %}
+                                    <span class="pill-green">Approved</span>
+                                {% elif application.status == 'PENDING' %}
+                                    <span class="pill-amber">Pending Approval</span>
+                                {% elif application.status == 'REJECTED' or application.status == 'SUSPENDED' %}
+                                    <span class="pill-red">{{ application.get_status_display }}</span>
+                                {% elif application.status == 'NEEDS_CORRECTION' or application.status == 'RETURNED' %}
+                                    <span class="pill-slate">{{ application.get_status_display }}</span>
                                 {% else %}
-
-                                    <a
-                                        href="{% url 'employee_application_detail' application.pk %}"
-                                        class="employee-details-button"
-                                    >
+                                    <span class="pill-slate">{{ application.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                                    <a href="{% url 'employee_application_detail' application.pk %}" class="btn-light" style="padding:5px 10px;font-size:11.5px;">
                                         View Details
                                     </a>
-
-                                {% endif %}
-
-                            </td>
-
-                        </tr>
-
-                    {% empty %}
-
-                        <tr>
-                            <td colspan="7" class="employee-empty">
-                                <div>
-                                    <strong>No applications assigned yet.</strong>
-                                    <p>
-                                        New vendor applications assigned to you will appear here.
-                                    </p>
+                                    {% if application.status == 'APPROVED' and application.issued_pass %}
+                                        <a href="{% url 'gate_pass_pdf' application.issued_pass.pk %}" target="_blank" class="emp-pass-btn">
+                                            View Pass
+                                        </a>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
-
-                    {% endfor %}
-
-                </tbody>
-
-            </table>
-
+                        {% empty %}
+                        <tr><td colspan="9" class="empty-state">No applications assigned yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
-
-        <div class="employee-mobile-view-all">
-            <a href="{% url 'employee_applications' %}">
-                View All Assigned Applications →
-            </a>
-        </div>
-
-    </article>
+    </div>
 
 </section>
 
 <style>
-
-/* =========================================
-   EMPLOYEE DASHBOARD
-========================================= */
-
-.employee-dashboard {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    color: #26394f;
+.compact-pass-page { max-width: 1340px; }
+.emp-dashhead { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.emp-primary-btn {
+    display: inline-flex; align-items: center; padding: 9px 15px;
+    background: #07539b; color: #ffffff !important; border-radius: 7px;
+    text-decoration: none; font-size: 12.5px; font-weight: 700;
 }
+.emp-primary-btn:hover { background: #ed7d22; }
 
-/* =========================================
-   HEADER
-========================================= */
-
-.employee-dashboard-header {
-    margin-bottom: 18px;
-}
-
-.employee-eyebrow {
-    display: block;
-    margin-bottom: 5px;
-    color: #ed7d22;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1px;
-}
-
-.employee-dashboard-header h1 {
-    margin: 0 0 6px;
-    color: #10477e;
-    font-size: 27px;
-    font-weight: 800;
-}
-
-.employee-dashboard-header p {
-    margin: 0;
-    color: #718096;
-    font-size: 13px;
-}
-
-/* =========================================
-   EMPLOYEE INFORMATION
-========================================= */
-
-.employee-info-card {
-    padding: 19px;
-    margin-bottom: 17px;
-    border: 1px solid #e3eaf2;
-    border-radius: 13px;
-    background: #fff;
-    box-shadow: 0 3px 12px rgba(25,55,90,.04);
-}
-
-.employee-info-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.employee-info-heading h2 {
-    margin: 0 0 4px;
-    color: #10477e;
-    font-size: 17px;
-}
-
-.employee-info-heading p {
-    margin: 0;
-    color: #8795a8;
-    font-size: 11px;
-}
-
-.employee-profile-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 10px;
-    border-radius: 20px;
-    background: #e9f8ef;
-    color: #15966a;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-}
-
-.employee-online-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #15966a;
-}
-
-.employee-info-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 25px;
-}
-
-.employee-info-item {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    padding: 12px 0;
-    border-bottom: 1px solid #e8edf3;
-}
-
-.employee-info-item span {
-    color: #8795a8;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: .4px;
-}
-
-.employee-info-item strong {
-    overflow-wrap: anywhere;
-    color: #30445d;
-    font-size: 13px;
-    font-weight: 700;
-}
-
-/* =========================================
-   FIVE COMPACT STATISTICS
-========================================= */
-
-.employee-stats-grid {
+.emp-stats-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 19px;
-}
-
-.employee-stat-card {
-    min-width: 0;
-    min-height: 116px;
-    padding: 13px 14px;
-    border: 1px solid #e3eaf2;
-    border-top: 3px solid #1268ae;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 3px 12px rgba(25,55,90,.04);
-    transition: transform .2s ease, box-shadow .2s ease;
-}
-
-.employee-stat-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 7px 16px rgba(25,55,90,.08);
-}
-
-.employee-stat-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    margin-bottom: 9px;
-}
-
-.employee-stat-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    border-radius: 8px;
-    font-size: 10px;
-    font-weight: 800;
-}
-
-.employee-stat-label {
-    color: #718096;
-    font-size: 9px;
-    font-weight: 800;
-    line-height: 1.4;
-}
-
-.employee-stat-card > strong {
-    display: block;
-    color: #10477e;
-    font-size: 27px;
-    line-height: 1.1;
-}
-
-.employee-stat-card > small {
-    display: block;
-    margin-top: 5px;
-    color: #8795a8;
-    font-size: 10px;
-}
-
-/* Blue - Total */
-
-.employee-stat-blue {
-    border-top-color: #1268ae;
-    background: linear-gradient(145deg,#edf5ff,#fff 85%);
-}
-
-.employee-stat-blue .employee-stat-icon {
-    background: #dcecff;
-    color: #1268ae;
-}
-
-/* Orange - Pending */
-
-.employee-stat-orange {
-    border-top-color: #ed7d22;
-    background: linear-gradient(145deg,#fff2e7,#fff 85%);
-}
-
-.employee-stat-orange .employee-stat-icon {
-    background: #ffe7d4;
-    color: #df6c16;
-}
-
-/* Purple - Returned */
-
-.employee-stat-purple {
-    border-top-color: #8961bd;
-    background: linear-gradient(145deg,#f3edff,#fff 85%);
-}
-
-.employee-stat-purple .employee-stat-icon {
-    background: #e9deff;
-    color: #7950b6;
-}
-
-/* Green - Approved */
-
-.employee-stat-green {
-    border-top-color: #15966a;
-    background: linear-gradient(145deg,#eaf8f0,#fff 85%);
-}
-
-.employee-stat-green .employee-stat-icon {
-    background: #d8f2e3;
-    color: #138653;
-}
-
-.employee-stat-green > strong {
-    color: #138653;
-}
-
-/* Red - Rejected */
-
-.employee-stat-red {
-    border-top-color: #dc5555;
-    background: linear-gradient(145deg,#fff0ef,#fff 85%);
-}
-
-.employee-stat-red .employee-stat-icon {
-    background: #ffdfdd;
-    color: #dc5555;
-}
-
-.employee-stat-red > strong {
-    color: #dc5555;
-}
-
-/* =========================================
-   RECENT APPLICATIONS
-========================================= */
-
-.employee-recent-card {
-    width: 100%;
-    min-width: 0;
-    padding: 18px;
-    border: 1px solid #e3eaf2;
-    border-radius: 13px;
-    background: #fff;
-    box-shadow: 0 3px 12px rgba(25,55,90,.04);
-}
-
-.employee-section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
+    gap: 10px;
     margin-bottom: 14px;
 }
-
-.employee-section-heading h2 {
-    margin: 0 0 5px;
-    color: #10477e;
-    font-size: 18px;
-}
-
-.employee-section-heading p {
-    margin: 0;
-    color: #718096;
-    font-size: 12px;
-}
-
-.employee-view-all {
-    padding: 9px 13px;
-    border-radius: 7px;
-    background: #07539b;
-    color: #fff !important;
-    font-size: 11px;
-    font-weight: 700;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.employee-view-all:hover {
-    background: #ed7d22;
-}
-
-/* Table */
-
-.employee-table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    border: 1px solid #e4ebf3;
-    border-radius: 9px;
-}
-
-.employee-recent-table {
-    width: 100%;
-    min-width: 850px;
-    border-collapse: collapse;
-}
-
-.employee-recent-table thead {
-    background: #f1f6fc;
-}
-
-.employee-recent-table th {
+.emp-stat-card {
+    background: #ffffff;
+    border: 1px solid #d8dee6;
+    border-top: 3px solid #1268ae;
+    border-radius: 8px;
     padding: 12px;
-    color: #10477e;
-    font-size: 10px;
-    font-weight: 800;
-    text-align: left;
-    white-space: nowrap;
 }
+.emp-stat-label { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .5px; color: #64748b; margin-bottom: 6px; }
+.emp-stat-card h3 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.05; color: #10477e; }
+.emp-stat-card p { margin: 4px 0 0; font-size: 11px; color: #64748b; }
 
-.employee-recent-table td {
-    padding: 12px;
-    border-top: 1px solid #e8edf3;
-    color: #64748b;
-    font-size: 11px;
-    vertical-align: middle;
+.emp-blue { border-top-color: #1268ae; background: #f2f7ff; }
+.emp-amber { border-top-color: #d97706; background: #fffbeb; }
+.emp-amber h3 { color: #b45309; }
+.emp-slate { border-top-color: #475569; background: #f8fafc; }
+.emp-slate h3 { color: #334155; }
+.emp-green { border-top-color: #16a34a; background: #effaf4; }
+.emp-green h3 { color: #15803d; }
+.emp-red { border-top-color: #dc2626; background: #fef2f2; }
+.emp-red h3 { color: #b91c1c; }
+
+.ef-card { background: #f1f3f5; border: 1px solid #d8dee6; border-radius: 6px; margin-bottom: 14px; overflow: hidden; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+.ef-bar { background: #f28c28; color: #ffffff; font-size: 12px; font-weight: 800; letter-spacing: .04em; padding: 9px 14px; text-transform: uppercase; }
+.ef-bar-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ef-bar-link { color: #ffffff; font-size: 11.5px; font-weight: 700; text-decoration: none; }
+.ef-bar-link:hover { text-decoration: underline; }
+.ef-body { padding: 12px 14px; }
+.ef-table th, .ef-table td { padding: 9px 10px !important; font-size: 12px !important; white-space: nowrap; }
+
+.emp-id-chip { color: #0284c7; font-weight: 700; }
+.emp-pass-btn {
+    display: inline-flex; align-items: center; padding: 5px 10px;
+    background: #16a34a; color: #ffffff !important; border-radius: 6px;
+    font-size: 11.5px; font-weight: 700; text-decoration: none;
 }
+.emp-pass-btn:hover { background: #15803d; }
 
-.employee-recent-table tbody tr:hover {
-    background: #f8fbff;
-}
+.pill-green { background: #16a34a; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
+.pill-red { background: #dc2626; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
+.pill-amber { background: #d97706; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
+.pill-slate { background: #475569; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; display: inline-block; }
 
-.employee-app-id {
-    color: #07539b !important;
-    font-weight: 800;
-}
-
-.employee-recent-table td strong {
-    display: block;
-    color: #40536c;
-    font-size: 12px;
-}
-
-.employee-recent-table td small {
-    display: block;
-    margin-top: 4px;
-    color: #8795a8;
-    font-size: 10px;
-}
-
-/* Status */
-
-.employee-status {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 5px 9px;
-    border-radius: 20px;
-    font-size: 10px;
-    font-weight: 800;
-    white-space: nowrap;
-}
-
-.status-pending {
-    background: #fff2e4;
-    color: #d97706;
-}
-
-.status-approved {
-    background: #e8f7ef;
-    color: #15966a;
-}
-
-.status-returned {
-    background: #f1eaff;
-    color: #8056b5;
-}
-
-.status-rejected {
-    background: #fff0ef;
-    color: #dc5555;
-}
-
-.status-draft {
-    background: #edf2f7;
-    color: #64748b;
-}
-
-/* Actions */
-
-.employee-pass-button,
-.employee-details-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 8px 11px;
-    border-radius: 7px;
-    font-size: 10px;
-    font-weight: 800;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.employee-pass-button {
-    background: #e8f7ef;
-    color: #138653;
-    border: 1px solid #c8ead7;
-}
-
-.employee-pass-button:hover {
-    background: #15966a;
-    color: #fff;
-}
-
-.employee-details-button {
-    background: #edf5ff;
-    color: #07539b;
-    border: 1px solid #d8e8fb;
-}
-
-.employee-details-button:hover {
-    background: #07539b;
-    color: #fff;
-}
-
-/* Empty state */
-
-.employee-empty {
-    padding: 30px 15px !important;
-    text-align: center;
-}
-
-.employee-empty strong {
-    color: #40536c;
-}
-
-.employee-empty p {
-    margin: 5px 0 0;
-    color: #8795a8;
-    font-size: 11px;
-}
-
-.employee-mobile-view-all {
-    display: none;
-    margin-top: 13px;
-}
-
-.employee-mobile-view-all a {
-    color: #07539b;
-    font-size: 12px;
-    font-weight: 700;
-    text-decoration: none;
-}
-
-/* =========================================
-   RESPONSIVE DESIGN
-========================================= */
-
-@media (max-width: 1150px) {
-    .employee-stats-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .employee-info-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 650px) {
-    .employee-dashboard-header h1 {
-        font-size: 22px;
-    }
-
-    .employee-info-card,
-    .employee-recent-card {
-        padding: 13px;
-    }
-
-    .employee-info-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 15px;
-    }
-
-    .employee-stats-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-
-    .employee-stat-card {
-        min-height: 108px;
-        padding: 11px;
-    }
-
-    .employee-stat-card > strong {
-        font-size: 24px;
-    }
-
-    .employee-stat-label {
-        font-size: 8px;
-    }
-
-    .employee-section-heading {
-        align-items: flex-start;
-    }
-
-    .employee-view-all {
-        display: none;
-    }
-
-    .employee-mobile-view-all {
-        display: block;
-    }
-}
-
-@media (max-width: 380px) {
-    .employee-info-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .employee-stats-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-}
-
+@media (max-width: 1100px) { .emp-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .emp-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
-
 {% endblock %}

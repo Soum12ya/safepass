@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% block title %}{{ heading|default:"Restrictions" }} | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">{{ eyebrow|default:"ADMIN / RESTRICTIONS" }}</span>
+            <h1 style="margin:2px 0;">{{ heading|default:"Restrictions" }}</h1>
+        </div>
+    </div>
+
+    <div class="ef-card">
+        <div class="ef-bar ef-bar-split">
+            <span>LIST</span>
+            <span class="ef-count-pill">{{ records|length }} Record{{ records|length|pluralize }}</span>
+        </div>
+        <div class="ef-body" style="padding:0;">
+            <div class="table-scroll">
+                <table class="data-table ef-master-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Subject</th>
+                            <th>Type</th>
+                            <th>Reason / Remarks</th>
+                            <th>Start Date</th>
+                            <th>End Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in records %}
+                        <tr>
+                            <td><b>{{ forloop.counter }}</b></td>
+                            <td>
+                                {% if r.worker %}
+                                    {{ r.worker.full_name }} ({{ r.worker.worker_code }})
+                                {% elif r.party %}
+                                    {{ r.party.name }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>{{ r.get_restriction_type_display|default:restriction_mode|upper }}</td>
+                            <td title="{{ r.reason|default:r.remarks }}">{{ r.reason|default:r.remarks|default:"—" }}</td>
+                            <td>{{ r.start_date|date:"d M Y"|default:"—" }}</td>
+                            <td>{{ r.end_date|date:"d M Y"|default:"—" }}</td>
+                            <td>
+                                {% if r.is_active %}
+                                    <span class="pill-red">Active</span>
+                                {% else %}
+                                    <span class="pill-green">Reverted</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="empty-state">No restriction records found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+.compact-pass-page { max-width: 1280px; }
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-bar-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ef-count-pill {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    padding: 2px 9px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.ef-body { padding: 12px 14px; }
+.ef-master-table th, .ef-master-table td { padding: 10px 12px !important; font-size: 12.5px !important; white-space: nowrap; }
+.pill-green { background: #16a34a; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; }
+.pill-red { background: #dc2626; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; }
+</style>
+{% endblock %}

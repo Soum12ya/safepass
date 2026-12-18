@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }} | IOCL Karnal{% endblock %}
+
+{% block content %}
+<section class="dash worker-record-page">
+    <div class="dashhead">
+        <div>
+            <span class="eyebrow">VENDOR PORTAL / WORKERS / RECORDS</span>
+            <h1>{{ page_title }}</h1>
+            <p>Worker: <strong>{{ worker.full_name }}</strong> &nbsp;|&nbsp; Worker Code: {{ worker.worker_code }}</p>
+        </div>
+        <a href="{% url 'vendor_worker_detail' worker_id=worker.id %}" class="btn btn-secondary">&larr; Back to Worker</a>
+    </div>
+
+    {% if messages %}
+        <div class="record-messages">
+            {% for message in messages %}
+                <div class="record-message">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <article class="content worker-record-card">
+        {% if record_type == 'medical' %}
+            <div class="record-notice">
+                Medical information is sensitive. Submit only information required by the plant's approved process and ensure the worker has been appropriately informed. Do not enter unrelated medical details.
+            </div>
+        {% elif record_type == 'verification' %}
+            <div class="record-notice">
+                This submission will be sent for verification. A vendor cannot approve or self-verify a police verification record.
+            </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="record-errors">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="record-grid">
+                {% for field in form %}
+                    <div class="record-field {% if field.name == 'remarks' or field.name == 'address' %}record-field-full{% endif %}">
+                        <label for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                            {% if field.field.required %}<span class="required">*</span>{% endif %}
+                        </label>
+
+                        {{ field }}
+
+                        {% if field.help_text %}
+                            <small class="record-help">{{ field.help_text }}</small>
+                        {% endif %}
+
+                        {% for error in field.errors %}
+                            <small class="record-field-error">{{ error }}</small>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="record-actions">
+                <a href="{% url 'vendor_worker_detail' worker_id=worker.id %}" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save Record</button>
+            </div>
+        </form>
+    </article>
+</section>
+
+<style>
+.worker-record-page { min-width: 0; }
+.worker-record-card { padding: 24px; }
+.record-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+.record-field { min-width: 0; }
+.record-field-full { grid-column: 1 / -1; }
+.record-field label {
+    display: block;
+    margin-bottom: 7px;
+    color: #344256;
+    font-size: 14px;
+    font-weight: 700;
+}
+.record-field input:not([type="checkbox"]),
+.record-field input:not([type="radio"]),
+.record-field select,
+.record-field textarea {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #263445;
+    font: inherit;
+    box-sizing: border-box;
+}
+.record-field input[type="checkbox"],
+.record-field input[type="radio"] { width: auto; min-height: auto; }
+.record-field textarea { min-height: 105px; resize: vertical; }
+.record-field input:focus,
+.record-field select:focus,
+.record-field textarea:focus {
+    outline: none;
+    border-color: #1268ae;
+    box-shadow: 0 0 0 3px rgba(18, 104, 174, .12);
+}
+.required { color: #c62828; }
+.record-help { display: block; margin-top: 6px; color: #64748b; font-size: 12px; line-height: 1.5; }
+.record-field-error { display: block; margin-top: 6px; color: #c62828; font-size: 13px; }
+.record-errors {
+    padding: 12px 14px;
+    margin-bottom: 17px;
+    border: 1px solid #f3c4c4;
+    border-radius: 7px;
+    background: #fff0f0;
+    color: #a52222;
+}
+.record-notice {
+    padding: 13px 15px;
+    margin-bottom: 20px;
+    border-left: 4px solid #ed7d22;
+    border-radius: 7px;
+    background: #fff8e8;
+    color: #765414;
+    line-height: 1.6;
+}
+.record-messages { margin-bottom: 15px; }
+.record-message { padding: 11px 14px; margin-bottom: 8px; border-radius: 7px; background: #eaf3ff; color: #174e86; }
+.record-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 11px;
+    flex-wrap: wrap;
+    padding-top: 22px;
+    margin-top: 22px;
+    border-top: 1px solid #e8edf2;
+}
+@media (max-width: 650px) {
+    .worker-record-card { padding: 17px; }
+    .record-grid { grid-template-columns: 1fr; }
+    .record-field-full { grid-column: auto; }
+    .record-actions { flex-direction: column-reverse; }
+    .record-actions .btn { width: 100%; text-align: center; }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}{{ heading }} | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page compact-pass-page">
+    <div class="page-heading" style="margin-bottom:10px;">
+        <div>
+            <span class="eyebrow">MASTER MANAGEMENT</span>
+            <h1 style="margin:2px 0;">{{ heading }}</h1>
+        </div>
+        <a class="btn-light" href="{% url back_url %}">← Back to list</a>
+    </div>
+
+    <div class="ef-card">
+        <div class="ef-bar" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>{{ heading|upper }}</span>
+            <a href="{% url back_url %}" style="color:#fff;font-size:11px;font-weight:800;text-decoration:none;">< BACK</a>
+        </div>
+        <div class="ef-body">
+            <form method="post">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="form-errors" style="margin-bottom:10px;color:#b91c1c;font-size:12px;font-weight:700;">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <div class="ef-grid-2">
+                    {% for field in form %}
+                        {% if field.is_hidden %}
+                            {{ field }}
+                        {% else %}
+                        <div class="ef-field {% if field.name == 'address' %}ef-span-2{% endif %}">
+                            <label for="{{ field.id_for_label }}">
+                                {{ field.label }}{% if field.field.required %}<span class="req">*</span>{% endif %}
+                            </label>
+                            {{ field }}
+                            {% if field.field.required %}
+                                <small class="ef-req-hint">Required</small>
+                            {% endif %}
+                            {% for error in field.errors %}
+                                <small class="field-error" style="color:#dc2626;font-size:11px;">{{ error }}</small>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <div style="margin-top:16px;display:flex;gap:10px;">
+                    <button type="submit" style="background:#f28c28;color:#fff;border:none;border-radius:5px;padding:8px 20px;font-size:13px;font-weight:700;cursor:pointer;">
+                        {% if 'Edit' in heading %}Update{% else %}Create{% endif %}
+                    </button>
+                    <a class="btn-light" href="{% url back_url %}">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+
+<style>
+.compact-pass-page { max-width: 1120px; }
+.ef-card {
+    background: #f1f3f5;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.ef-bar {
+    background: #f28c28;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    padding: 9px 14px;
+    text-transform: uppercase;
+}
+.ef-body { padding: 14px; }
+.ef-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.ef-span-2 { grid-column: span 2; }
+.ef-field {
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 7px 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.ef-field label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    margin: 0;
+}
+.ef-field .req { color: #dc2626; margin-left: 2px; }
+.ef-field input,
+.ef-field select,
+.ef-field textarea {
+    width: 100%;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 2px 0 !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: #0f172a;
+    box-shadow: none !important;
+}
+.ef-field textarea { min-height: 72px; resize: vertical; }
+.ef-req-hint { font-size: 11px; color: #0284c7; font-weight: 600; }
+
+@media (max-width: 700px) {
+    .ef-grid-2 { grid-template-columns: 1fr; }
+    .ef-span-2 { grid-column: span 1; }
+}
+</style>
+{% endblock %}

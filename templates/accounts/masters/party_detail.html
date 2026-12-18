@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}{{ party.name }} | Party Master{% endblock %}
+{% block content %}
+<section class="portal-page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">PARTY MASTER / DETAIL</span>
+            <h1>{{ party.name }}</h1>
+            <p>{{ party.get_party_type_display }}{% if party.sap_code %} · SAP {{ party.sap_code }}{% endif %}</p>
+        </div>
+        <div class="heading-actions">
+            <a class="btn-light" href="{% url 'party_list' %}" onclick="if (history.length > 1) { history.back(); return false; }">
+                ← Back
+            </a>
+        </div>
+    </div>
+
+    <div class="portal-stat-grid">
+        <div class="portal-stat">
+            <small>Drivers</small>
+            <strong>{{ drivers.count }}</strong>
+            <span>Assigned drivers</span>
+        </div>
+        <div class="portal-stat">
+            <small>Helpers</small>
+            <strong>{{ helpers.count }}</strong>
+            <span>Assigned helpers</span>
+        </div>
+        <div class="portal-stat">
+            <small>TT / Trucks</small>
+            <strong>{{ party.trucks.count }}</strong>
+            <span>Registered vehicles</span>
+        </div>
+        <div class="portal-stat">
+            <small>Party Status</small>
+            <strong>{% if party.is_active %}Active{% else %}Inactive{% endif %}</strong>
+            <span>Master status</span>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Party information</h2>
+        <div class="detail-grid">
+            <div><small>Party Type</small><b>{{ party.get_party_type_display }}</b></div>
+            <div><small>Category</small><b>{{ party.get_category_type_display }}</b></div>
+            <div><small>Vendor owner</small><b>{{ party.vendor.company_name|default:'Admin managed' }}</b></div>
+            <div><small>Email</small><b>{{ party.email|default:'—' }}</b></div>
+            <div><small>Phone</small><b>{{ party.phone|default:'—' }}</b></div>
+            <div><small>Address</small><b>{{ party.address|default:'—' }}</b></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Party TT / Truck register</h2>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>TT Number</th>
+                        <th>Capacity</th>
+                        <th>Engine</th>
+                        <th>Fitness Validity</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in party.trucks.all %}
+                    <tr>
+                        <td>{{ t.tt_number }}</td>
+                        <td>{{ t.capacity|default:'—' }}</td>
+                        <td>{{ t.engine_number|default:'—' }}</td>
+                        <td>{{ t.fitness_validity|date:'d M Y'|default:'—' }}</td>
+                        <td>{% if t.is_active %}Active{% else %}Inactive{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">No TT registered for this party.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Workers assigned to this party</h2>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Worker Code</th>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Vendor</th>
+                        <th>TT</th>
+                        <th>Officer</th>
+                        <th>Validity</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in assignments %}
+                    <tr>
+                        <td>{{ a.worker.worker_code }}</td>
+                        <td>{{ a.worker.full_name }}</td>
+                        <td>{{ a.worker.get_worker_type_display }}</td>
+                        <td>{{ a.worker.vendor.company_name }}</td>
+                        <td>{{ a.truck.tt_number|default:'—' }}</td>
+                        <td>{{ a.officer_in_charge.user.full_name|default:'—' }}</td>
+                        <td>{{ a.valid_from|date:'d M Y'|default:'—' }} – {{ a.valid_until|date:'d M Y'|default:'—' }}</td>
+                        <td>
+                            <a href="{% if user.role == 'ADMIN' %}{% url 'admin_worker_detail' a.worker.pk %}{% else %}{% url 'vendor_worker_detail' a.worker.pk %}{% endif %}">View</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8">No workers assigned to this party.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

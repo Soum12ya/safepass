@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Users Master | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">MASTER / USERS</span>
+            <h1>Users Management (Officers &amp; Vendors)</h1>
+            <p>Create and manage IOCL approving officers, vendor accounts, and administrators.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn-primary" href="{% url 'admin_employee_create' %}">＋ Create Officer</a>
+            <a class="btn-primary" href="{% url 'admin_vendor_create' %}" style="background:#15966a;">＋ Create Vendor</a>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-title">
+            <div><h2>IOCL Officers / Approving Employees ({{ officers|length }})</h2></div>
+            <a class="btn-light" href="{% url 'admin_employee_list' %}">Manage All Officers →</a>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Employee ID</th><th>Full Name</th><th>Email</th><th>Department</th><th>Designation</th><th>Mobile</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    {% for o in officers %}
+                    <tr>
+                        <td><b>{{ o.employee_id }}</b></td>
+                        <td>{{ o.user.full_name }}</td>
+                        <td>{{ o.user.email }}</td>
+                        <td>{{ o.department|default:"—" }}</td>
+                        <td>{{ o.designation|default:"—" }}</td>
+                        <td>{{ o.mobile }}</td>
+                        <td><span class="status-pill {% if o.is_active %}active{% else %}inactive{% endif %}">{% if o.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="empty-state">No officers created yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-title">
+            <div><h2>Registered Vendor Accounts ({{ vendors|length }})</h2></div>
+            <a class="btn-light" href="{% url 'admin_vendor_list' %}">Manage All Vendors →</a>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Vendor Code</th><th>Company</th><th>Contact</th><th>Email</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    {% for v in vendors %}
+                    <tr>
+                        <td><b>{{ v.vendor_code|default:"—" }}</b></td>
+                        <td>{{ v.company_name }}</td>
+                        <td>{{ v.contact_person }}</td>
+                        <td>{{ v.user.email }}</td>
+                        <td>{{ v.get_status_display }}</td>
+                        <td><a href="{% url 'admin_vendor_detail' v.pk %}">View</a> · <a href="{% url 'vendor_party_access' v.pk %}">Party Access</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="empty-state">No vendors found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

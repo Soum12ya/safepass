@@ -387,3 +387,11 @@ class GatePassAdmin(admin.ModelAdmin):
         'issued_by',
         'issued_at',
     )
+
+
+from .models import Party, TTMaster, EntityMaster, BlacklistRecord, SuspensionRecord
+for model in (Party, TTMaster, EntityMaster, BlacklistRecord, SuspensionRecord):
+    try:
+        admin.site.register(model)
+    except admin.sites.AlreadyRegistered:
+        pass

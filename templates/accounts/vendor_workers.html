@@ -1,187 +1,153 @@
-
 {% extends 'base.html' %}
 
 {% block title %}Workers | IOCL Karnal{% endblock %}
 
 {% block content %}
+<section class="dash workers-page">
 
-<section class="dash">
-
-    <!-- PAGE HEADER -->
     <div class="dashhead">
         <div>
             <span class="eyebrow">VENDOR PORTAL</span>
             <h1>Worker Management</h1>
-            <p>Manage workers registered under your company.</p>
+            <p>Manage workers registered under your company and track their latest gate-pass applications.</p>
         </div>
+        <a href="{% url 'vendor_worker_apply_pass' %}" class="btn btn-primary">+ Add Worker / Create Pass</a>
     </div>
 
-
-    <!-- WORKER STATISTICS -->
     <div class="stats">
-
         <article class="stat-card">
             <span>Total Workers</span>
             <h2>{{ total_workers }}</h2>
         </article>
-
     </div>
 
-
-    <!-- REGISTERED WORKERS -->
     <article class="content">
-
         <div class="section-heading">
             <div>
                 <h2>Registered Workers</h2>
-                <p>Search and manage your registered workers.</p>
+                <p>Search workers, review their latest application and access currently valid passes.</p>
             </div>
         </div>
 
-
-        <!-- SEARCH AND FILTER -->
         <form method="get" class="filter-form">
-
-            <input
-                type="search"
-                name="q"
-                value="{{ search }}"
-                placeholder="Search name, worker code, mobile..."
-            >
-
-            <select name="status">
-
-                <option value="">
-                    All Workers
-                </option>
-
-                <option
-                    value="ACTIVE"
-                    {% if selected_status == "ACTIVE" %}selected{% endif %}
-                >
-                    Active
-                </option>
-
-                <option
-                    value="INACTIVE"
-                    {% if selected_status == "INACTIVE" %}selected{% endif %}
-                >
-                    Inactive
-                </option>
-
+            <input type="search" name="q" value="{{ search }}" placeholder="Search name, worker code, mobile..." aria-label="Search workers">
+            <select name="status" aria-label="Filter by worker status">
+                <option value="">All Workers</option>
+                <option value="ACTIVE" {% if selected_status == "ACTIVE" %}selected{% endif %}>Active</option>
+                <option value="INACTIVE" {% if selected_status == "INACTIVE" %}selected{% endif %}>Inactive</option>
             </select>
-
-            <button type="submit" class="btn btn-primary">
-                Search
-            </button>
-
-            <a
-                href="{% url 'vendor_worker_list' %}"
-                class="btn btn-secondary"
-            >
-                Reset
-            </a>
-
+            <button type="submit" class="btn btn-primary">Search</button>
+            <a href="{% url 'vendor_worker_list' %}" class="btn btn-secondary">Reset</a>
         </form>
 
-
-        <!-- WORKER TABLE -->
         <div class="tablewrap">
-
-            <table>
-
+            <table class="workers-table">
                 <thead>
                     <tr>
                         <th>Worker Code</th>
                         <th>Worker Name</th>
                         <th>Mobile</th>
                         <th>Worker Type</th>
-                        <th>Designation</th>
-                        <th>Status</th>
+                        <th>Latest Pass Status</th>
+                        <th>Valid From</th>
+                        <th>Valid Until</th>
+                        <th>Worker Status</th>
                         <th>Action</th>
                     </tr>
                 </thead>
-
                 <tbody>
-
                     {% for worker in workers %}
-
-                        <tr>
-
-                            <td>
-                                {{ worker.worker_code }}
-                            </td>
-
-                            <td>
-                                {{ worker.full_name }}
-                            </td>
-
-                            <td>
-                                {{ worker.mobile }}
-                            </td>
-
-                            <td>
-                                {{ worker.get_worker_type_display }}
-                            </td>
-
-                            <td>
-                                {{ worker.designation }}
-                            </td>
-
-                            <td>
-
-                                {% if worker.is_active %}
-
-                                    <span class="status-pill status-approved">
-                                        Active
-                                    </span>
-
-                                {% else %}
-
-                                    <span class="status-pill status-rejected">
-                                        Inactive
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-                            <td>
-                                <a
-                                    href="{% url 'vendor_worker_detail' worker_id=worker.id %}"
-                                    class="table-action"
-                                >
-                                    View
-                                </a>
-                            </td>
-
-                        </tr>
-
+                    <tr>
+                        <td data-label="Worker Code">{{ worker.worker_code }}</td>
+                        <td data-label="Worker Name">
+                            <strong>{{ worker.full_name }}</strong>
+                            <small class="worker-designation">{{ worker.designation }}</small>
+                        </td>
+                        <td data-label="Mobile">{{ worker.mobile }}</td>
+                        <td data-label="Worker Type">{{ worker.get_worker_type_display }}</td>
+                        <td data-label="Latest Pass Status">
+                            {% if worker.latest_pass_application %}
+                                {% with status=worker.latest_pass_application.status %}
+                                    {% if status == 'APPROVED' %}
+                                        <span class="status-pill status-approved">Approved</span>
+                                    {% elif status == 'PENDING' %}
+                                        <span class="status-pill status-pending">Pending</span>
+                                    {% elif status == 'RETURNED' %}
+                                        <span class="status-pill status-returned">Returned</span>
+                                    {% elif status == 'REJECTED' %}
+                                        <span class="status-pill status-rejected">Rejected</span>
+                                    {% else %}
+                                        <span class="status-pill">{{ worker.latest_pass_application.get_status_display }}</span>
+                                    {% endif %}
+                                {% endwith %}
+                                <small class="worker-designation">{{ worker.latest_pass_application.get_pass_type_display }}</small>
+                            {% else %}
+                                <span class="status-pill">No Application</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Valid From">
+                            {% if worker.current_valid_gate_pass %}{{ worker.current_valid_gate_pass.valid_from|date:"d M Y" }}{% elif worker.latest_pass_application and worker.latest_pass_application.status == 'APPROVED' %}—{% else %}—{% endif %}
+                        </td>
+                        <td data-label="Valid Until">
+                            {% if worker.current_valid_gate_pass %}{{ worker.current_valid_gate_pass.valid_until|date:"d M Y" }}{% else %}—{% endif %}
+                        </td>
+                        <td data-label="Worker Status">
+                            {% if worker.is_active %}
+                                <span class="status-pill status-approved">Active</span>
+                            {% else %}
+                                <span class="status-pill status-rejected">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Action" class="worker-actions">
+                            <a href="{% url 'vendor_worker_detail' worker_id=worker.id %}" class="table-action">View Details</a>
+                            {% if worker.current_valid_gate_pass %}
+                                <a href="{% url 'gate_pass_pdf' pass_id=worker.current_valid_gate_pass.id %}" class="table-action worker-download-link">Download Pass PDF</a>
+                            {% elif worker.latest_pass_application %}
+                                <a href="{% url 'vendor_application_detail' application_id=worker.latest_pass_application.id %}" class="table-action">View Application</a>
+                            {% endif %}
+                        </td>
+                    </tr>
                     {% empty %}
-
-                        <tr>
-                            <td colspan="7" class="empty-row">
-                                No workers found.
-
-                                {% if search or selected_status %}
-                                    Try changing your search or filter.
-                                {% else %}
-                                    To register a worker and apply for a gate pass,
-                                    use the Vendor Dashboard.
-                                {% endif %}
-                            </td>
-                        </tr>
-
+                    <tr>
+                        <td colspan="9" class="empty-row">
+                            No workers found.
+                            {% if search or selected_status %}
+                                Try changing your search or filter.
+                            {% else %}
+                                Use Add Worker / Create Pass to register your first worker.
+                            {% endif %}
+                        </td>
+                    </tr>
                     {% endfor %}
-
                 </tbody>
-
             </table>
-
         </div>
-
     </article>
-
 </section>
 
+<style>
+.workers-page { min-width: 0; }
+.workers-page .dashhead { gap: 16px; flex-wrap: wrap; }
+.workers-page .filter-form { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0; }
+.workers-page .filter-form input[type="search"] { flex:1 1 260px; min-width:180px; }
+.workers-page .filter-form select { min-width:150px; }
+.workers-page .workers-table { width:100%; border-collapse:collapse; }
+.workers-page .workers-table th, .workers-page .workers-table td { vertical-align:middle; }
+.worker-designation { display:block; margin-top:4px; color:#718096; font-size:12px; }
+.worker-actions { min-width:130px; }
+.worker-actions a { display:block; margin:3px 0; white-space:nowrap; }
+.worker-download-link { color:#087443; font-weight:700; }
+.workers-page .status-pill { display:inline-block; padding:5px 9px; border-radius:20px; background:#edf2f7; color:#425466; font-size:12px; font-weight:700; white-space:nowrap; }
+.workers-page .status-pill.status-approved { background:#e7f6ed; color:#176b39; }
+.workers-page .status-pill.status-pending { background:#fff4dc; color:#8a5a00; }
+.workers-page .status-pill.status-returned { background:#eaf3ff; color:#174e86; }
+.workers-page .status-pill.status-rejected { background:#fff0f0; color:#a52222; }
+@media (max-width: 760px) {
+  .workers-page .filter-form { display:grid; grid-template-columns:1fr 1fr; }
+  .workers-page .filter-form input[type="search"] { grid-column:1/-1; min-width:0; }
+  .workers-page .filter-form select { min-width:0; }
+  .workers-page .tablewrap { overflow-x:auto; }
+  .workers-page .workers-table { min-width:1050px; }
+}
+</style>
 {% endblock %}

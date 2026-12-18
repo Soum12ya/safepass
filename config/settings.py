@@ -1,51 +1,48 @@
-
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 
-# =========================================================
-# BASE DIRECTORY AND ENVIRONMENT VARIABLES
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Base directory and environment
+# ----------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-# Load environment variables from the project's .env file
 load_dotenv(BASE_DIR / ".env")
 
-# =========================================================
-# SECURITY SETTINGS
-# =========================================================
 
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "dev-only-change-this-secret"
-)
+def env_bool(name, default=False):
+    """Read a boolean environment variable safely."""
+    return os.environ.get(name, str(default)).strip().lower() in {
+        "1", "true", "yes", "on"
+    }
 
-AADHAAR_ENCRYPTION_KEY = os.environ.get(
-    "AADHAAR_ENCRYPTION_KEY"
-)
 
-AADHAAR_LOOKUP_KEY = os.environ.get(
-    "AADHAAR_LOOKUP_KEY"
-)
-
-DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
+# ----------------------------------------------------------------------
+# Security
+# ----------------------------------------------------------------------
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-this-secret")
+DEBUG = env_bool("DEBUG", True)
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get(
-        "ALLOWED_HOSTS",
-        "127.0.0.1,localhost"
-    ).split(",")
+    for host in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
     if host.strip()
 ]
 
+# Aadhaar cryptographic keys are supplied through .env. Keep them out of source control.
+AADHAAR_ENCRYPTION_KEY = os.environ.get("AADHAAR_ENCRYPTION_KEY")
+AADHAAR_LOOKUP_KEY = os.environ.get("AADHAAR_LOOKUP_KEY")
 
-# =========================================================
-# APPLICATION CONFIGURATION
-# =========================================================
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
+# ----------------------------------------------------------------------
+# Applications
+# ----------------------------------------------------------------------
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -53,16 +50,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
-    # Project apps
     "accounts",
 ]
 
-
-# =========================================================
-# MIDDLEWARE
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Middleware
+# ----------------------------------------------------------------------
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -73,23 +66,16 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-
-# =========================================================
-# URL AND TEMPLATE CONFIGURATION
-# =========================================================
-
+# ----------------------------------------------------------------------
+# URL and template configuration
+# ----------------------------------------------------------------------
 ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-
-        "DIRS": [
-            BASE_DIR / "templates",
-        ],
-
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
-
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.debug",
@@ -103,17 +89,13 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-
-# =========================================================
-# DATABASE CONFIGURATION
-# SQLite: Local development
-# PostgreSQL: Production
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Database
+# If DB_NAME is set, use PostgreSQL; otherwise use local SQLite.
+# ----------------------------------------------------------------------
 DB_NAME = os.environ.get("DB_NAME", "").strip()
 
 if DB_NAME:
-
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -125,9 +107,7 @@ if DB_NAME:
             "CONN_MAX_AGE": 60,
         }
     }
-
 else:
-
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -135,175 +115,90 @@ else:
         }
     }
 
-
-# =========================================================
-# CUSTOM USER MODEL AND AUTHENTICATION
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Custom user model and authentication
+# ----------------------------------------------------------------------
 AUTH_USER_MODEL = "accounts.User"
-
 AUTHENTICATION_BACKENDS = [
     "accounts.backends.RoleBasedAuthenticationBackend",
 ]
 
-
-# =========================================================
-# PASSWORD VALIDATION
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Password validation
+# ----------------------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
     {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "UserAttributeSimilarityValidator"
-        ),
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "MinimumLengthValidator"
-        ),
-        "OPTIONS": {
-            "min_length": 10,
-        },
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 10},
     },
     {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "CommonPasswordValidator"
-        ),
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "NumericPasswordValidator"
-        ),
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
-
-# =========================================================
-# INTERNATIONALIZATION
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Internationalization
+# ----------------------------------------------------------------------
 LANGUAGE_CODE = "en-in"
-
 TIME_ZONE = "Asia/Kolkata"
-
 USE_I18N = True
-
 USE_TZ = True
 
-
-# =========================================================
-# STATIC FILES
-# =========================================================
-
-STATIC_URL = "static/"
-
-STATICFILES_DIRS = [
-    BASE_DIR / "static",
-]
-
+# ----------------------------------------------------------------------
+# Static and uploaded media files
+# ----------------------------------------------------------------------
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-
-# =========================================================
-# MEDIA FILES
-# =========================================================
-
-MEDIA_URL = "media/"
-
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-
-# =========================================================
-# DEFAULT PRIMARY KEY
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Primary key defaults and login
+# ----------------------------------------------------------------------
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-
-# =========================================================
-# LOGIN CONFIGURATION
-# =========================================================
-
 LOGIN_URL = "login"
 
-
-# =========================================================
-# EMAIL CONFIGURATION
-# Gmail SMTP for OTP verification and password reset
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Email configuration (OTP and password reset)
+# ----------------------------------------------------------------------
 EMAIL_BACKEND = os.environ.get(
-    "EMAIL_BACKEND",
-    "django.core.mail.backends.smtp.EmailBackend"
+    "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
 )
-
-EMAIL_HOST = os.environ.get(
-    "EMAIL_HOST",
-    "smtp.gmail.com"
-)
-
-EMAIL_PORT = int(
-    os.environ.get("EMAIL_PORT", "587")
-)
-
-EMAIL_USE_TLS = (
-    os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
-)
-
-EMAIL_USE_SSL = (
-    os.environ.get("EMAIL_USE_SSL", "False").lower() == "true"
-)
-
-EMAIL_HOST_USER = os.environ.get(
-    "EMAIL_HOST_USER",
-    ""
-)
-
-EMAIL_HOST_PASSWORD = os.environ.get(
-    "EMAIL_HOST_PASSWORD",
-    ""
-)
-
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.environ.get(
-    "DEFAULT_FROM_EMAIL",
-    EMAIL_HOST_USER or "noreply@example.com"
+    "DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@example.com"
 )
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "20"))
 
-# Avoid waiting indefinitely for an SMTP connection
-EMAIL_TIMEOUT = 20
-
-
-# =========================================================
-# SESSION AND SECURITY SETTINGS
-# =========================================================
-
+# ----------------------------------------------------------------------
+# Session and browser security
+# ----------------------------------------------------------------------
 SESSION_COOKIE_HTTPONLY = True
-
 CSRF_COOKIE_HTTPONLY = True
-
 SECURE_CONTENT_TYPE_NOSNIFF = True
-
 X_FRAME_OPTIONS = "DENY"
 
+# Enable these only after HTTPS is correctly configured on the server.
+SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", False)
+SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", False)
+CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", False)
 
-# =========================================================
-# PRODUCTION SECURITY
-# Enable these through environment variables when HTTPS is
-# configured on the production server.
-# =========================================================
+# Optional HSTS settings. Keep at zero until HTTPS deployment is verified.
+SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "0"))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", False)
+SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
 
-SECURE_SSL_REDIRECT = (
-    os.environ.get("SECURE_SSL_REDIRECT", "False").lower() == "true"
-)
-
-SESSION_COOKIE_SECURE = (
-    os.environ.get("SESSION_COOKIE_SECURE", "False").lower() == "true"
-)
-
-CSRF_COOKIE_SECURE = (
-    os.environ.get("CSRF_COOKIE_SECURE", "False").lower() == "true"
-)
+SECURE_REFERRER_POLICY = "same-origin"

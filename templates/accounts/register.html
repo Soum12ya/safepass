@@ -141,10 +141,13 @@
                         <label for="id_aadhaar_number">12-Digit ID Number <span class="req">*</span></label>
                         {% if form.aadhaar_number %}
                             {{ form.aadhaar_number }}
+                            {{ form.aadhaar_encrypted }}
                         {% else %}
                             <input type="text" id="id_aadhaar_number" name="aadhaar_number" inputmode="numeric" maxlength="12" placeholder="Enter 12-digit ID number" required>
                         {% endif %}
-                        <small class="ef-hint-muted">Mandatory. Visible only to authorised Admin users.</small>
+                        <small class="ef-hint-muted">Encrypted in your browser with JavaScript before saving. Visible only to authorised Admin users.</small>
+                        {% for error in form.aadhaar_number.errors %}<div class="form-errors">{{ error }}</div>{% endfor %}
+                        {% for error in form.aadhaar_encrypted.errors %}<div class="form-errors">{{ error }}</div>{% endfor %}
                     </div>
 
                     <div class="ef-field ef-span-2">

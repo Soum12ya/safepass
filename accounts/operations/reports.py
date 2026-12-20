@@ -173,6 +173,7 @@ def _build_report(report_type, from_date, to_date, ledger_mode="TEMPORARY", user
                 "assignments__party",
                 "assignments__truck",
                 "pass_applications__issued_pass",
+                "pass_applications__renewed_pass",
             )
             .order_by("-created_at")
         )
@@ -184,7 +185,7 @@ def _build_report(report_type, from_date, to_date, ledger_mode="TEMPORARY", user
         for w in qs:
             a = w.assignments.first()
             app = w.pass_applications.first()
-            gp = getattr(app, "issued_pass", None) if app else None
+            gp = app.effective_pass if app else None
 
             raw_card = (a.card_type if a else "") or (app.pass_type if app else "")
             if report_type in ("driver_helper_ledger", "contract_guard_ledger") and ledger_mode:

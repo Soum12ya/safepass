@@ -122,15 +122,15 @@
                                 {% endif %}
                             </td>
                             <td>
-                                {% if application.issued_pass %}
-                                    {{ application.issued_pass.valid_from|date:"d M Y" }}
+                                {% if application.effective_pass %}
+                                    {{ application.effective_pass.valid_from|date:"d M Y" }}
                                 {% else %}
                                     {{ application.requested_start_date|date:"d M Y" }}
                                 {% endif %}
                             </td>
                             <td>
-                                {% if application.issued_pass %}
-                                    {{ application.issued_pass.valid_until|date:"d M Y" }}
+                                {% if application.effective_pass %}
+                                    {{ application.effective_pass.valid_until|date:"d M Y" }}
                                 {% else %}
                                     {{ application.requested_end_date|date:"d M Y" }}
                                 {% endif %}
@@ -147,10 +147,10 @@
                                 {% endif %}
                             </td>
                             <td>
-                                {% if application.status == "APPROVED" and application.issued_pass %}
-                                    {% if application.issued_pass.is_active %}
-                                        <a href="{% url 'gate_pass_pdf' application.issued_pass.pk %}?mode=download" class="vd-download-btn">
-                                            Download Pass
+                                {% if application.status == "APPROVED" and application.effective_pass %}
+                                    {% if application.effective_pass.is_active %}
+                                        <a href="{% url 'gate_pass_pdf' application.effective_pass.pk %}?mode=download" class="vd-download-btn">
+                                            Print / Save Pass
                                         </a>
                                     {% else %}
                                         <span class="pill-red">Inactive</span>

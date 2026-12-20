@@ -101,7 +101,7 @@
                         <td data-label="Action" class="worker-actions">
                             <a href="{% url 'vendor_worker_detail' worker_id=worker.id %}" class="table-action">View Details</a>
                             {% if worker.current_valid_gate_pass %}
-                                <a href="{% url 'gate_pass_pdf' pass_id=worker.current_valid_gate_pass.id %}" class="table-action worker-download-link">Download Pass PDF</a>
+                                <a href="{% url 'gate_pass_pdf' pass_id=worker.current_valid_gate_pass.id %}" class="table-action worker-download-link">Print / Save Pass</a>
                             {% elif worker.latest_pass_application %}
                                 <a href="{% url 'vendor_application_detail' application_id=worker.latest_pass_application.id %}" class="table-action">View Application</a>
                             {% endif %}

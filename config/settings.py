@@ -30,9 +30,8 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
-# Aadhaar cryptographic keys are supplied through .env. Keep them out of source control.
-AADHAAR_ENCRYPTION_KEY = os.environ.get("AADHAAR_ENCRYPTION_KEY")
-AADHAAR_LOOKUP_KEY = os.environ.get("AADHAAR_LOOKUP_KEY")
+# Aadhaar is encrypted in the browser with JavaScript and stored as an opaque token.
+# No Aadhaar encryption key is configured through environment variables.
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
@@ -58,6 +57,9 @@ INSTALLED_APPS = [
 # ----------------------------------------------------------------------
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serve collected/static assets directly from Django (needed on cPanel
+    # Passenger where Apache does not alias /static/ to the project).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -156,6 +158,18 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# WhiteNoise serves static files in production (cPanel Passenger, DEBUG=False)
+# even when the web server has no /static/ alias and collectstatic was skipped.
+WHITENOISE_USE_FINDERS = env_bool("WHITENOISE_USE_FINDERS", True)
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

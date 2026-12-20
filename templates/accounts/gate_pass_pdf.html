@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IndianOil Contractor Worker Identity Pass</title>
 
     <style>
@@ -242,269 +243,270 @@
             height: 148.5mm;
             background: #fff;
         }
+
+        /* Browser-only toolbar. Hidden when printing. */
+
+        .pass-toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 10px 14px;
+            background: #f1f5f9;
+            border-bottom: 1px solid #cbd5e1;
+        }
+
+        .pass-toolbar button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 18px;
+            border: 0;
+            border-radius: 6px;
+            background: #07539b;
+            color: #fff;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .pass-toolbar #backBtn {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .pass-toolbar button:hover {
+            background: #06427b;
+        }
+
+        .pass-toolbar #backBtn:hover {
+            background: #cbd5e1;
+        }
+
+        .pass-toolbar .pass-toolbar-hint {
+            color: #475569;
+            font-size: 11.5px;
+        }
+
+        @media print {
+            .pass-toolbar {
+                display: none !important;
+            }
+        }
+
         /* Remove unwanted PDF borders */
-html,
-body {
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    background: #ffffff !important;
-}
+        html,
+        body {
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            background: #ffffff !important;
+        }
 
-.page {
-    width: 210mm !important;
-    height: 297mm !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-    background: #ffffff !important;
-}
+        .page {
+            width: 210mm !important;
+            height: 297mm !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+        }
 
-.pass-card {
-    width: 210mm !important;
-    height: 148.5mm !important;
-    margin: 0 !important;
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-    box-sizing: border-box !important;
-}
+        .pass-card {
+            width: 210mm !important;
+            height: 148.5mm !important;
+            margin: 0 !important;
+            border: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+            box-sizing: border-box !important;
+        }
 
-@page {
-    size: A4 portrait;
-    margin: 0;
-}
+        @media screen {
+            html, body {
+                width: auto !important;
+                height: auto !important;
+                background: #e2e8f0 !important;
+            }
+
+            .page {
+                margin: 12px auto !important;
+                box-shadow: 0 2px 14px rgba(15, 23, 42, .18) !important;
+            }
+        }
+
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
     </style>
 </head>
 
 <body>
-<div class="page">
-
-    <section class="pass-card">
-
-        <!-- RED LEFT PANEL -->
-        <div class="left-panel">
-
-            <div class="brand">
-                Indian Oil Corporation Limited
-            </div>
-
-            <div class="brand-hindi">
-                इंडियन ऑयल कॉर्पोरेशन लिमिटेड
-            </div>
-
-            <div class="plant-name">
-                (Karnal LPG Bottling Plant)<br>
-                (करनाल एलपीजी बॉटलिंग प्लांट)
-            </div>
-
-            <div class="card-heading">
-                PHOTO IDENTITY CARD FOR CONTRACT WORKER
-            </div>
-
-            <div class="card-content">
-
-                <div class="photo-frame">
-                    {% if worker_photo_data %}
-                        <img
-                            src="{{ worker_photo_data }}"
-                            alt="Worker photograph"
-                        >
-                    {% else %}
-                        <div class="photo-placeholder">
-                            PHOTO<br>NOT AVAILABLE
-                        </div>
-                    {% endif %}
-                </div>
-
-                <div class="left-details">
-
-                    <div class="field">
-                        <strong>Worker's Name:</strong>
-                        {{ worker.full_name }}
-                    </div>
-
-                    <div class="field">
-                        <strong>Name of Agency:</strong>
-                        {{ vendor.company_name }}
-                    </div>
-
-                    <div class="field">
-                        <strong>Date of Birth:</strong>
-                        {{ worker.date_of_birth|date:"d-m-Y"|default:"Not recorded" }}
-                    </div>
-
-                    <div class="field">
-                        <strong>Designation:</strong>
-                        {{ worker.designation|default:"Not recorded" }}
-                    </div>
-
-                    <div class="field">
-                        <strong>Worker Type:</strong>
-                        {{ worker.get_worker_type_display|default:"Not recorded" }}
-                    </div>
-
-                    <div class="field">
-                        <strong>Blood Group:</strong>
-                        {{ worker.get_blood_group_display|default:"Not recorded" }}
-                    </div>
-
-                    <div class="field">
-                        <strong>Permitted Inside:</strong>
-                        Karnal LPG Bottling Plant
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="pass-number">
-                ID / PASS NO.: {{ gate_pass.pass_number }}
-            </div>
-
-            <div class="left-validity">
-                VALID FROM: {{ gate_pass.valid_from|date:"d-m-Y" }}
-                &nbsp; TO:
-                {{ gate_pass.valid_until|date:"d-m-Y" }}
-            </div>
-
-            <div class="left-signatures">
-                <div class="left-signature">Signature of Holder</div>
-                <div class="left-signature">Signature of Contractor</div>
-                <div class="left-signature">Signature of Authority (IOCL)</div>
-            </div>
-
-        </div>
-
-        <!-- WHITE RIGHT PANEL -->
-        <div class="right-panel">
-
-            <div class="right-heading">
-                THE HOLDER OF THIS IDENTITY CARD IS AN EMPLOYEE OF THE
-                CONTRACTOR AS NAMED BELOW. MAY KINDLY BE PERMITTED
-                THE IOCL LOCATION (KARNAL LPG BOTTLING PLANT).
-
-                <span>
-                    This identity card is valid only for the approved
-                    period and authorized work.
-                </span>
-            </div>
-
-            <div class="right-details">
-
-                <div class="detail-row">
-                    <strong>Order No.:</strong>
-                    {{ application.pk }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Pass Number:</strong>
-                    {{ gate_pass.pass_number }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Officer Name:</strong>
-                    {% if officer and officer.user %}
-                        {{ officer.user.full_name }}
-                    {% else %}
-                        Not available
-                    {% endif %}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Officer Number:</strong>
-                    {% if officer %}
-                        {{ officer.employee_id }}
-                    {% else %}
-                        Not available
-                    {% endif %}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Name of Contractor:</strong>
-                    {{ vendor.company_name }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Worker Code:</strong>
-                    {{ worker.worker_code }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Blood Group:</strong>
-                    {{ worker.get_blood_group_display|default:"Not recorded" }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Pass Type:</strong>
-                    {{ application.get_pass_type_display }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Designation:</strong>
-                    {{ worker.designation|default:"Not recorded" }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Mobile:</strong>
-                    {{ worker.mobile|default:"Not recorded" }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Address of Contractor's Worker:</strong>
-                    {{ worker.address|default:"Not recorded" }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Purpose / Work:</strong>
-                    {{ application.purpose|default:"Not recorded" }}
-                </div>
-
-                <div class="detail-row">
-                    <strong>Medical Fitness:</strong>
-                    {% if has_medical_certificate %}
-                        Medical fitness certificate uploaded
-                    {% else %}
-                        Certificate not uploaded
-                    {% endif %}
-                </div>
-
-            </div>
-
-            <div class="right-validity">
-                <strong>PASS VALIDITY</strong><br>
-
-                From:
-                {{ gate_pass.valid_from|date:"d-m-Y" }}<br>
-
-                To:
-                {{ gate_pass.valid_until|date:"d-m-Y" }}<br>
-
-                <strong>
-                    Issued:
-                    {{ gate_pass.issued_at|date:"d-m-Y" }}
-                </strong>
-            </div>
-
-            <div class="right-signatures">
-                <div class="right-signature">
-                    Authorized IOCL Officer
-                </div>
-
-                <div class="right-signature">
-                    Contractor / Agency
-                </div>
-            </div>
-
-        </div>
-
-    </section>
-
-    <!-- LOWER HALF IS INTENTIONALLY BLANK -->
-    <div class="lower-blank"></div>
-
+<div class="pass-toolbar">
+    <button type="button" id="printPassBtn">🖨 Print / Save PDF</button>
+    <button type="button" id="backBtn">← Back</button>
+    <span class="pass-toolbar-hint">Use your browser's print dialog to save this pass as a PDF.</span>
 </div>
+
+<div class="page">
+    <section class="pass-card" id="passCard"></section>
+    <div class="lower-blank"></div>
+</div>
+
+{{ pass_data|json_script:"gate-pass-data" }}
+
+<script>
+(function () {
+    "use strict";
+
+    var dataNode = document.getElementById("gate-pass-data");
+    if (!dataNode) {
+        return;
+    }
+
+    var data = JSON.parse(dataNode.textContent || "{}");
+    var worker = data.worker || {};
+    var vendor = data.vendor || {};
+    var officer = data.officer || {};
+
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function formatDate(value) {
+        if (!value) {
+            return "Not recorded";
+        }
+        var parts = String(value).slice(0, 10).split("-");
+        if (parts.length === 3) {
+            return parts[2] + "-" + parts[1] + "-" + parts[0];
+        }
+        return escapeHtml(value);
+    }
+
+    function field(label, value) {
+        return '<div class="field"><strong>' + escapeHtml(label) + ':</strong> '
+            + escapeHtml(value) + '</div>';
+    }
+
+    function detailRow(label, value) {
+        return '<div class="detail-row"><strong>' + escapeHtml(label) + ':</strong> '
+            + escapeHtml(value) + '</div>';
+    }
+
+    var photoHtml = worker.photo_data_url
+        ? '<img src="' + escapeHtml(worker.photo_data_url) + '" alt="Worker photograph">'
+        : '<div class="photo-placeholder">PHOTO<br>NOT AVAILABLE</div>';
+
+    var medicalText = data.has_medical_certificate
+        ? "Medical fitness certificate uploaded"
+        : "Certificate not uploaded";
+
+    var passCard = document.getElementById("passCard");
+    if (passCard) {
+        passCard.innerHTML = ''
+            + '<div class="left-panel">'
+            +   '<div class="brand">Indian Oil Corporation Limited</div>'
+            +   '<div class="brand-hindi">इंडियन ऑयल कॉर्पोरेशन लिमिटेड</div>'
+            +   '<div class="plant-name">(Karnal LPG Bottling Plant)<br>(करनाल एलपीजी बॉटलिंग प्लांट)</div>'
+            +   '<div class="card-heading">PHOTO IDENTITY CARD FOR CONTRACT WORKER</div>'
+            +   '<div class="card-content">'
+            +     '<div class="photo-frame">' + photoHtml + '</div>'
+            +     '<div class="left-details">'
+            +       field("Worker's Name", worker.full_name || "")
+            +       field("Name of Agency", vendor.company_name || "Admin-managed")
+            +       field("Date of Birth", formatDate(worker.date_of_birth))
+            +       field("Designation", worker.designation || "Not recorded")
+            +       field("Worker Type", worker.worker_type || "Not recorded")
+            +       field("Blood Group", worker.blood_group || "Not recorded")
+            +       field("Permitted Inside", "Karnal LPG Bottling Plant")
+            +     '</div>'
+            +   '</div>'
+            +   '<div class="pass-number">ID / PASS NO.: ' + escapeHtml(data.pass_number || "") + '</div>'
+            +   '<div class="left-validity">VALID FROM: ' + formatDate(data.valid_from)
+            +     ' &nbsp; TO: ' + formatDate(data.valid_until) + '</div>'
+            +   '<div class="left-signatures">'
+            +     '<div class="left-signature">Signature of Holder</div>'
+            +     '<div class="left-signature">Signature of Contractor</div>'
+            +     '<div class="left-signature">Signature of Authority (IOCL)</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="right-panel">'
+            +   '<div class="right-heading">'
+            +     'THE HOLDER OF THIS IDENTITY CARD IS AN EMPLOYEE OF THE '
+            +     'CONTRACTOR AS NAMED BELOW. MAY KINDLY BE PERMITTED '
+            +     'THE IOCL LOCATION (KARNAL LPG BOTTLING PLANT).'
+            +     '<span>This identity card is valid only for the approved '
+            +     'period and authorized work.</span>'
+            +   '</div>'
+            +   '<div class="right-details">'
+            +     detailRow("Order No.", data.order_number || "")
+            +     detailRow("Pass Number", data.pass_number || "")
+            +     detailRow("Officer Name", officer.name || "Not available")
+            +     detailRow("Officer Number", officer.employee_id || "Not available")
+            +     detailRow("Name of Contractor", vendor.company_name || "Admin-managed")
+            +     detailRow("Worker Code", worker.worker_code || "")
+            +     detailRow("Blood Group", worker.blood_group || "Not recorded")
+            +     detailRow("Pass Type", data.pass_type || "")
+            +     detailRow("Designation", worker.designation || "Not recorded")
+            +     detailRow("Mobile", worker.mobile || "Not recorded")
+            +     detailRow("Address of Contractor's Worker", worker.address || "Not recorded")
+            +     detailRow("Purpose / Work", data.purpose || "Not recorded")
+            +     detailRow("Medical Fitness", medicalText)
+            +   '</div>'
+            +   '<div class="right-validity">'
+            +     '<strong>PASS VALIDITY</strong><br>'
+            +     'From: ' + formatDate(data.valid_from) + '<br>'
+            +     'To: ' + formatDate(data.valid_until) + '<br>'
+            +     '<strong>Issued: ' + formatDate(data.issued_at) + '</strong>'
+            +   '</div>'
+            +   '<div class="right-signatures">'
+            +     '<div class="right-signature">Authorized IOCL Officer</div>'
+            +     '<div class="right-signature">Contractor / Agency</div>'
+            +   '</div>'
+            + '</div>';
+    }
+
+    var printBtn = document.getElementById("printPassBtn");
+    if (printBtn) {
+        printBtn.addEventListener("click", function () {
+            window.print();
+        });
+    }
+
+    var backBtn = document.getElementById("backBtn");
+    if (backBtn) {
+        backBtn.addEventListener("click", function () {
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                window.close();
+            }
+        });
+    }
+
+    if ({{ auto_print|yesno:"true,false" }}) {
+        window.addEventListener("load", function () {
+            window.setTimeout(function () {
+                window.print();
+            }, 350);
+        });
+    }
+})();
+</script>
 </body>
 </html>

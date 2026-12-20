@@ -216,13 +216,13 @@
                                 <td>{{ app.requested_start_date|date:"d M Y" }} – {{ app.requested_end_date|date:"d M Y" }}</td>
                                 <td>{{ app.get_status_display }}</td>
                                 <td>
-                                    {% if app.issued_pass %}
-                                        <a href="{% url 'gate_pass_pdf' app.issued_pass.pk %}"
+                                    {% if app.effective_pass %}
+                                        <a href="{% url 'gate_pass_pdf' app.effective_pass.pk %}"
                                            target="_blank"
                                            rel="noopener noreferrer"
                                            class="ef-doc-btn"
                                            style="background:#15803d;">
-                                            🖨 View Pass PDF
+                                            🖨 View / Print Pass
                                         </a>
                                     {% else %}
                                         <span style="color:#94a3b8;font-size:11px;font-weight:700;">Not Issued Yet</span>

@@ -1,6 +1,4 @@
 import os
-import hashlib
-import hmac
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.utils import timezone
@@ -12,9 +10,10 @@ from django.core.validators import (
     FileExtensionValidator,
     MaxValueValidator,
 )
-from cryptography.fernet import Fernet
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
+from .aadhaar_tokens import lookup_digest as aadhaar_lookup_digest
+from .aadhaar_tokens import normalize_token as normalize_aadhaar_token
+from .aadhaar_tokens import token_last4 as aadhaar_token_last4
 
 # =========================================================
 # USER MODEL
@@ -75,33 +74,6 @@ class Operation(models.Model):
 
     def __str__(self):
         return self.name
-
-
-def _normalize_aadhaar(value):
-    value = (value or "").strip().replace(" ", "").replace("-", "")
-    if not value.isascii() or not value.isdigit() or len(value) != 12:
-        raise ValueError("A valid 12-digit Aadhaar number is required.")
-    return value
-
-
-def _aadhaar_cipher():
-    key = getattr(settings, "AADHAAR_ENCRYPTION_KEY", None)
-    if not key:
-        raise ImproperlyConfigured("AADHAAR_ENCRYPTION_KEY is not configured.")
-    try:
-        return Fernet(key.encode("utf-8"))
-    except Exception as exc:
-        raise ImproperlyConfigured("Invalid Aadhaar encryption key.") from exc
-
-
-def _aadhaar_hmac(value):
-    key = getattr(settings, "AADHAAR_LOOKUP_KEY", None)
-    if not key:
-        raise ImproperlyConfigured("AADHAAR_LOOKUP_KEY is not configured.")
-    normalized = _normalize_aadhaar(value)
-    return hmac.new(
-        key.encode("utf-8"), normalized.encode("utf-8"), hashlib.sha256
-    ).hexdigest()
 
 
 # =========================================================
@@ -178,26 +150,14 @@ class VendorProfile(models.Model):
         max_length=64, blank=True, default="", editable=False, db_index=True
     )
 
-    def set_aadhaar_number(self, aadhaar_number):
-        normalized = _normalize_aadhaar(aadhaar_number)
-        self.aadhaar_encrypted = _aadhaar_cipher().encrypt(
-            normalized.encode("utf-8")
-        ).decode("utf-8")
-        self.aadhaar_last4 = normalized[-4:]
-        self.aadhaar_lookup_hash = _aadhaar_hmac(normalized)
+    def set_aadhaar_token(self, token):
+        """Store a JavaScript-encrypted Aadhaar token from the browser."""
+        token = normalize_aadhaar_token(token)
+        self.aadhaar_encrypted = token
+        self.aadhaar_last4 = aadhaar_token_last4(token)
+        self.aadhaar_lookup_hash = aadhaar_lookup_digest(token)
         # New submissions must not write Aadhaar into the legacy plaintext field.
         self.aadhaar_number = ""
-
-    def get_aadhaar_number(self):
-        if not self.aadhaar_encrypted:
-            return None
-        return _aadhaar_cipher().decrypt(
-            self.aadhaar_encrypted.encode("utf-8")
-        ).decode("utf-8")
-
-    @staticmethod
-    def generate_aadhaar_lookup_hash(aadhaar_number):
-        return _aadhaar_hmac(aadhaar_number)
 
     operations_description = models.TextField(blank=True, default="")
 
@@ -715,101 +675,12 @@ class Worker(models.Model):
         db_index=True,
     )
 
-    def generate_aadhaar_lookup_hash(self, aadhaar_number):
-        """
-        Generate a deterministic keyed hash for exact Aadhaar lookup.
-        The full Aadhaar number is never stored in this field.
-        """
-        lookup_key = getattr(
-            settings,
-            "AADHAAR_LOOKUP_KEY",
-            None,
-        )
-
-        if not lookup_key:
-            raise ImproperlyConfigured(
-                "AADHAAR_LOOKUP_KEY is not configured."
-            )
-
-        normalized_aadhaar = aadhaar_number.strip()
-
-        if (
-            not normalized_aadhaar.isdigit()
-            or len(normalized_aadhaar) != 12
-        ):
-            raise ValueError("A valid 12-digit Aadhaar number is required.")
-
-        return hmac.new(
-            lookup_key.encode("utf-8"),
-            normalized_aadhaar.encode("utf-8"),
-            hashlib.sha256,
-        ).hexdigest()
-
-    def set_aadhaar_number(self, aadhaar_number):
-        """
-        Encrypt Aadhaar and store a separate keyed lookup hash.
-        Never store the full Aadhaar number as plaintext.
-        """
-        aadhaar_number = aadhaar_number.strip()
-
-        if (
-            not aadhaar_number.isdigit()
-            or len(aadhaar_number) != 12
-        ):
-            raise ValueError("A valid 12-digit Aadhaar number is required.")
-
-        encryption_key = getattr(
-            settings,
-            "AADHAAR_ENCRYPTION_KEY",
-            None,
-        )
-
-        if not encryption_key:
-            raise ImproperlyConfigured(
-                "AADHAAR_ENCRYPTION_KEY is not configured."
-            )
-
-        try:
-            cipher = Fernet(encryption_key.encode())
-        except Exception as exc:
-            raise ImproperlyConfigured(
-                "Invalid Aadhaar encryption key."
-            ) from exc
-
-        self.aadhaar_encrypted = cipher.encrypt(
-            aadhaar_number.encode()
-        ).decode()
-
-        self.aadhaar_last4 = aadhaar_number[-4:]
-
-        self.aadhaar_lookup_hash = (
-            self.generate_aadhaar_lookup_hash(aadhaar_number)
-        )
-
-    def get_aadhaar_number(self):
-        """
-        Decrypt Aadhaar only when explicitly required by an
-        authorized operation. Avoid using this in templates.
-        """
-        if not self.aadhaar_encrypted:
-            return None
-
-        encryption_key = getattr(
-            settings,
-            "AADHAAR_ENCRYPTION_KEY",
-            None,
-        )
-
-        if not encryption_key:
-            raise ImproperlyConfigured(
-                "AADHAAR_ENCRYPTION_KEY is not configured."
-            )
-
-        cipher = Fernet(encryption_key.encode())
-
-        return cipher.decrypt(
-            self.aadhaar_encrypted.encode()
-        ).decode()
+    def set_aadhaar_token(self, token):
+        """Store a JavaScript-encrypted Aadhaar token from the browser."""
+        token = normalize_aadhaar_token(token)
+        self.aadhaar_encrypted = token
+        self.aadhaar_last4 = aadhaar_token_last4(token)
+        self.aadhaar_lookup_hash = aadhaar_lookup_digest(token)
 
     date_of_birth = models.DateField()
 
@@ -1167,6 +1038,15 @@ class GatePassApplication(models.Model):
         related_name="pass_applications",
     )
 
+    renewed_pass = models.ForeignKey(
+        "GatePass",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="renewal_applications",
+        help_text="Existing pass being renewed; its pass number is retained.",
+    )
+
     pass_type = models.CharField(
         max_length=20,
         choices=PassTypes.choices
@@ -1210,6 +1090,15 @@ class GatePassApplication(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+    @property
+    def effective_pass(self):
+        """Return the issued pass, or the pass retained by a renewal application."""
+        try:
+            issued = self.issued_pass
+        except GatePass.DoesNotExist:
+            issued = None
+        return issued or self.renewed_pass
 
     def __str__(self):
         return (
@@ -1305,6 +1194,31 @@ class GatePass(models.Model):
     issued_at = models.DateTimeField(auto_now_add=True)
 
     is_active = models.BooleanField(default=True)
+
+    @classmethod
+    def latest_for_worker(cls, worker):
+        """Return the worker's active pass, or the most recent pass if inactive."""
+        worker_id = getattr(worker, "pk", worker)
+        return (
+            cls.objects.filter(application__worker_id=worker_id, is_active=True)
+            .order_by("-issued_at", "-pk")
+            .first()
+            or cls.objects.filter(application__worker_id=worker_id)
+            .order_by("-issued_at", "-pk")
+            .first()
+        )
+
+    @property
+    def current_application(self):
+        """Return the latest approved renewal application, or the original one."""
+        renewal = (
+            self.renewal_applications.filter(
+                status=GatePassApplication.Status.APPROVED
+            )
+            .order_by("-reviewed_at", "-created_at", "-pk")
+            .first()
+        )
+        return renewal or self.application
 
     def __str__(self):
         return self.pass_number

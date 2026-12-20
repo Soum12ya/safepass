@@ -54,7 +54,7 @@ def vendor_worker_list(request):
     vendor = _active_vendor(request)
     base_qs = (
         Worker.objects.filter(vendor=vendor)
-        .prefetch_related("pass_applications__issued_pass")
+        .prefetch_related("pass_applications__issued_pass", "pass_applications__renewed_pass")
         .order_by("-created_at")
     )
 
@@ -101,7 +101,7 @@ def vendor_application_list(request):
     vendor = _active_vendor(request)
     qs = (
         GatePassApplication.objects.filter(vendor=vendor)
-        .select_related("worker", "assigned_officer__user", "issued_pass")
+        .select_related("worker", "assigned_officer__user", "issued_pass", "renewed_pass")
         .order_by("-created_at")
     )
 

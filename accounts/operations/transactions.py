@@ -30,7 +30,8 @@ from ..models import (
     WorkerDrivingLicence,
 )
 from .dashboard import CONTRACT_WORKER_TYPES, DRIVER_HELPER_TYPES
-from .services.aadhaar import lookup_digest
+from .services.aadhaar import lookup_digest, normalize_token
+from .services.gate_pass import build_gate_pass_data
 from .services.restrictions import subject_is_blocked
 
 
@@ -83,6 +84,7 @@ def card_list(request, card_group):
             "assignments__party",
             "assignments__truck",
             "pass_applications__issued_pass",
+            "pass_applications__renewed_pass",
         )
         .order_by("-created_at")
     )
@@ -226,16 +228,20 @@ def worker_master_list(request, worker_type):
 @login_required
 @role_required(User.Roles.ADMIN, User.Roles.VENDOR)
 def admin_aadhaar_lookup(request):
-    """Verify 12-digit Aadhaar, check Blacklist/Suspension, and return worker data for autofill."""
-    value = request.GET.get("aadhaar", "")
+    """Verify a browser-encrypted 12-digit Aadhaar token, check Blacklist/Suspension, and return worker data for autofill."""
+    value = (
+        request.GET.get("token")
+        or request.GET.get("aadhaar_encrypted")
+        or request.GET.get("aadhaar")
+        or ""
+    )
     try:
-        digest = lookup_digest(value)
+        token = normalize_token(value)
+        digest = lookup_digest(token)
     except ValueError as exc:
         return JsonResponse({"success": False, "message": str(exc)}, status=400)
-    except RuntimeError as exc:
-        return JsonResponse({"success": False, "message": str(exc)}, status=500)
 
-    qs = Worker.objects.filter(aadhaar_lookup_hash=digest)
+    qs = Worker.objects.filter(aadhaar_lookup_hash=digest, aadhaar_encrypted=token)
     if request.user.role == User.Roles.VENDOR and not request.user.is_superuser:
         qs = qs.filter(vendor=_vendor(request))
 
@@ -284,6 +290,8 @@ def admin_aadhaar_lookup(request):
         "party", "truck", "officer_in_charge"
     ).first()
     latest_licence = worker.driving_licences.first()
+    latest_pass = GatePass.latest_for_worker(worker)
+    current_application = latest_pass.current_application if latest_pass else None
 
     return JsonResponse(
         {
@@ -295,6 +303,7 @@ def admin_aadhaar_lookup(request):
             "full_name": worker.full_name,
             "worker_type": worker.worker_type,
             "aadhaar_last4": worker.aadhaar_last4,
+            "has_photo": bool(worker.photo),
             "worker_data": {
                 "full_name": worker.full_name,
                 "father_name": worker.father_name or "",
@@ -323,6 +332,28 @@ def admin_aadhaar_lookup(request):
                 "issuing_rto": latest_licence.issuing_rto if latest_licence else "",
                 "dl_valid_until": latest_licence.valid_until.isoformat() if latest_licence and latest_licence.valid_until else "",
             },
+            "latest_pass": (
+                {
+                    "id": latest_pass.pk,
+                    "pass_number": latest_pass.pass_number,
+                    "valid_from": latest_pass.valid_from.isoformat(),
+                    "valid_until": latest_pass.valid_until.isoformat(),
+                    "is_active": latest_pass.is_active,
+                }
+                if latest_pass
+                else None
+            ),
+            "latest_application": (
+                {
+                    "id": current_application.pk,
+                    "assignment_id": current_application.assignment_id or "",
+                    "assigned_officer_id": current_application.assigned_officer_id or "",
+                    "pass_type": current_application.pass_type or "",
+                    "purpose": current_application.purpose or "",
+                }
+                if current_application
+                else None
+            ),
             "message": f"Existing worker found ({worker.worker_code}) — details auto-filled.",
         }
     )
@@ -336,6 +367,7 @@ def admin_worker_detail(request, worker_id):
             "assignments__party",
             "assignments__truck",
             "pass_applications__issued_pass",
+            "pass_applications__renewed_pass",
             "blacklist_records",
             "suspension_records",
         ),
@@ -610,6 +642,7 @@ def admin_worker_create(request):
                 full_purpose = (
                     f"[{location_note}] {purpose}" if location_note else purpose
                 )
+                existing_pass = GatePass.latest_for_worker(worker)
                 GatePassApplication.objects.create(
                     worker=worker,
                     assignment=assignment,
@@ -618,6 +651,7 @@ def admin_worker_create(request):
                     purpose=full_purpose,
                     requested_start_date=req_start,
                     requested_end_date=req_end,
+                    renewed_pass=existing_pass,
                     status=GatePassApplication.Status.PENDING,
                     submitted_at=timezone.now(),
                 )
@@ -721,6 +755,7 @@ def admin_apply_pass(request, worker_id):
                     "This worker or party is currently blacklisted/suspended. Application cannot be submitted.",
                 )
             else:
+                existing_pass = GatePass.latest_for_worker(worker)
                 GatePassApplication.objects.create(
                     worker=worker,
                     assignment=assignment,
@@ -729,6 +764,7 @@ def admin_apply_pass(request, worker_id):
                     purpose=purpose,
                     requested_start_date=d1,
                     requested_end_date=d2,
+                    renewed_pass=existing_pass,
                     status=GatePassApplication.Status.PENDING,
                     submitted_at=timezone.now(),
                 )
@@ -760,6 +796,7 @@ def admin_application_list(request):
         "assigned_officer__user",
         "assignment__party",
         "issued_pass",
+        "renewed_pass",
     )
     status = request.GET.get("status", "")
     q = request.GET.get("q", "").strip()
@@ -796,6 +833,7 @@ def admin_application_detail(request, application_id):
             "assignment__truck",
             "assigned_officer__user",
             "issued_pass",
+            "renewed_pass",
         ).prefetch_related(
             "reviews__reviewed_by",
             "worker__documents",
@@ -808,12 +846,6 @@ def admin_application_detail(request, application_id):
     )
     worker = application.worker
 
-    full_aadhaar = None
-    try:
-        full_aadhaar = worker.get_aadhaar_number()
-    except Exception:
-        full_aadhaar = None
-
     latest_medical = worker.medical_records.first()
     latest_verification = worker.verifications.first()
     latest_licence = worker.driving_licences.first()
@@ -825,7 +857,6 @@ def admin_application_detail(request, application_id):
         {
             "application": application,
             "worker": worker,
-            "full_aadhaar": full_aadhaar,
             "documents": worker.documents.all(),
             "latest_medical": latest_medical,
             "latest_verification": latest_verification,
@@ -869,9 +900,19 @@ def admin_application_delete(request, application_id):
     application = get_object_or_404(GatePassApplication, pk=application_id)
     worker_name = application.worker.full_name
     with transaction.atomic():
-        if hasattr(application, "issued_pass"):
-            application.issued_pass.delete()
-        application.delete()
+        if application.renewed_pass_id:
+            application.delete()
+        else:
+            if application.renewal_applications.exists():
+                messages.error(
+                    request,
+                    "Cannot delete this application because its pass has renewal applications. "
+                    "Delete the renewal applications first.",
+                )
+                return redirect("admin_application_detail", application_id=application.pk)
+            if hasattr(application, "issued_pass"):
+                application.issued_pass.delete()
+            application.delete()
     messages.success(request, f"Application #{application_id} for {worker_name} deleted.")
     return redirect("admin_application_list")
 
@@ -888,18 +929,23 @@ def admin_application_print(request, application_id):
             "assignment__truck",
             "assigned_officer__user",
             "issued_pass",
+            "renewed_pass",
         ),
         pk=application_id,
     )
-    if hasattr(application, "issued_pass") and application.issued_pass:
+    effective_pass = application.effective_pass
+    if effective_pass:
+        pass_application = effective_pass.current_application
         return render(
             request,
             "accounts/gate_pass_pdf.html",
             {
-                "gate_pass": application.issued_pass,
-                "application": application,
+                "gate_pass": effective_pass,
+                "application": pass_application,
                 "worker": application.worker,
+                "pass_data": build_gate_pass_data(effective_pass, pass_application),
                 "auto_print": True,
+                "page_mode": "print",
             },
         )
     return redirect(f"/portal/admin/applications/{application.pk}/?print=1")
@@ -911,7 +957,9 @@ def admin_application_print(request, application_id):
 def admin_application_update_renew(request, application_id):
     """Edit pass details or renew validity directly from the application detail page."""
     application = get_object_or_404(
-        GatePassApplication.objects.select_related("worker", "assignment__party"),
+        GatePassApplication.objects.select_related(
+            "worker", "assignment__party", "issued_pass", "renewed_pass"
+        ),
         pk=application_id,
     )
     action = request.POST.get("action", "edit").strip()
@@ -941,10 +989,11 @@ def admin_application_update_renew(request, application_id):
         application.requested_end_date = new_end
         application.save(update_fields=["requested_end_date", "updated_at"])
 
-        if hasattr(application, "issued_pass") and application.issued_pass:
-            application.issued_pass.valid_until = new_end
-            application.issued_pass.is_active = True
-            application.issued_pass.save(update_fields=["valid_until", "is_active"])
+        effective_pass = application.effective_pass
+        if effective_pass:
+            effective_pass.valid_until = new_end
+            effective_pass.is_active = True
+            effective_pass.save(update_fields=["valid_until", "is_active"])
 
         if application.assignment:
             application.assignment.valid_until = new_end
@@ -997,7 +1046,9 @@ def admin_application_update_renew(request, application_id):
 def admin_review_application(request, application_id):
     """Allow Admin to Approve (and issue GatePass), Return, or Reject a worker's pass application."""
     application = get_object_or_404(
-        GatePassApplication.objects.select_related("worker", "assignment__party"),
+        GatePassApplication.objects.select_related(
+            "worker", "assignment__party", "renewed_pass"
+        ),
         pk=application_id,
     )
     decision = request.POST.get("decision", "").strip().upper()
@@ -1058,15 +1109,23 @@ def admin_review_application(request, application_id):
         )
 
         if decision == GatePassReview.Decision.APPROVED:
-            GatePass.objects.update_or_create(
-                application=application,
-                defaults={
-                    "valid_from": application.requested_start_date,
-                    "valid_until": application.requested_end_date,
-                    "issued_by": request.user,
-                    "is_active": True,
-                },
-            )
+            if application.renewed_pass_id:
+                GatePass.objects.filter(pk=application.renewed_pass_id).update(
+                    valid_from=application.requested_start_date,
+                    valid_until=application.requested_end_date,
+                    issued_by=request.user,
+                    is_active=True,
+                )
+            else:
+                GatePass.objects.update_or_create(
+                    application=application,
+                    defaults={
+                        "valid_from": application.requested_start_date,
+                        "valid_until": application.requested_end_date,
+                        "issued_by": request.user,
+                        "is_active": True,
+                    },
+                )
 
     if decision == GatePassReview.Decision.APPROVED:
         messages.success(request, f"Application #{application.pk} approved and Gate Pass issued.")

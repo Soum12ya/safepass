@@ -116,8 +116,8 @@
                                     <a href="{% url 'employee_application_detail' application.pk %}" class="btn-light" style="padding:5px 10px;font-size:11.5px;">
                                         View Details
                                     </a>
-                                    {% if application.status == 'APPROVED' and application.issued_pass %}
-                                        <a href="{% url 'gate_pass_pdf' application.issued_pass.pk %}" target="_blank" class="emp-pass-btn">
+                                    {% if application.status == 'APPROVED' and application.effective_pass %}
+                                        <a href="{% url 'gate_pass_pdf' application.effective_pass.pk %}" target="_blank" class="emp-pass-btn">
                                             View Pass
                                         </a>
                                     {% endif %}

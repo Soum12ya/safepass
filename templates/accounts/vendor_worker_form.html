@@ -25,8 +25,9 @@
         </div>
     </div>
 
-    <form method="post" enctype="multipart/form-data" id="vendorWorkerEditForm" data-wizard-form>
+    <form method="post" enctype="multipart/form-data" id="vendorWorkerEditForm" data-wizard-form novalidate>
         {% csrf_token %}
+        {{ form.aadhaar_encrypted }}
 
         {% if form.non_field_errors %}
             <div class="ef-card">
@@ -41,6 +42,7 @@
                 <span class="ef-step-pill">{% if vendor %}{{ vendor.company_name }}{% endif %}</span>
             </div>
             <div class="ef-body">
+                <div class="vw-validation-banner" data-step-error="1" role="alert" hidden></div>
                 <div class="ef-grid-4">
                     {% if form.party %}
                         <div class="ef-field">
@@ -178,7 +180,7 @@
                                 {{ form.dl_number }}
                             {% else %}
                                 <input type="text" id="id_dl_number" name="dl_number"
-                                       value="{{ request.POST.dl_number|default:latest_assignment.dl_number|default:'' }}"
+                                       value="{% if request.POST.dl_number %}{{ request.POST.dl_number }}{% elif latest_licence %}{{ latest_licence.licence_number }}{% endif %}"
                                        placeholder="Driving Licence No">
                             {% endif %}
                         </div>
@@ -189,7 +191,7 @@
                                 {{ form.dl_issuing_rto }}
                             {% else %}
                                 <input type="text" id="id_dl_issuing_rto" name="dl_issuing_rto"
-                                       value="{{ request.POST.dl_issuing_rto|default:latest_assignment.issuing_rto|default:'' }}"
+                                       value="{% if request.POST.dl_issuing_rto %}{{ request.POST.dl_issuing_rto }}{% elif latest_licence %}{{ latest_licence.issuing_rto }}{% endif %}"
                                        placeholder="Issuing RTO">
                             {% endif %}
                         </div>
@@ -200,7 +202,7 @@
                                 {{ form.dl_validity }}
                             {% else %}
                                 <input type="date" id="id_dl_validity" name="dl_validity"
-                                       value="{{ request.POST.dl_validity|default:latest_assignment.dl_valid_until|date:'Y-m-d'|default:'' }}">
+                                       value="{% if request.POST.dl_validity %}{{ request.POST.dl_validity }}{% elif latest_licence and latest_licence.valid_until %}{{ latest_licence.valid_until|date:'Y-m-d' }}{% endif %}">
                             {% endif %}
                         </div>
 
@@ -233,6 +235,7 @@
         <div class="ef-card step-panel" data-step="2" hidden>
             <div class="ef-bar">MEDICAL, VERIFICATION, OISD & DOCUMENTS (STEP 2 OF 3)</div>
             <div class="ef-body">
+                <div class="vw-validation-banner" data-step-error="2" role="alert" hidden></div>
                 <div class="ef-grid-4">
                     <div class="ef-field">
                         <label for="{{ form.skill_category.id_for_label }}">Skill Category</label>
@@ -253,6 +256,7 @@
                         <label for="{{ form.aadhaar_number.id_for_label }}">ID Number</label>
                         {{ form.aadhaar_number }}
                         {% for error in form.aadhaar_number.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        {% for error in form.aadhaar_encrypted.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
                     </div>
 
                     {% for field in step2_extra_fields %}
@@ -310,11 +314,12 @@
                        target="_blank"
                        rel="noopener noreferrer"
                        class="ef-pdf-badge">
-                        View / Download Pass PDF
+                        View / Print Pass
                     </a>
                 {% endif %}
             </div>
             <div class="ef-body">
+                <div class="vw-validation-banner" data-step-error="3" role="alert" hidden></div>
                 <div class="ef-renew-toggle-row">
                     <label class="ef-renew-check">
                         <input type="checkbox" name="renew_pass" value="1" id="id_renew_pass"
@@ -415,6 +420,7 @@
         <div class="ef-card step-panel" data-step="3" hidden>
             <div class="ef-bar">CONFIRMATION (STEP 3 OF 3)</div>
             <div class="ef-body">
+                <div class="vw-validation-banner" data-step-error="3" role="alert" hidden></div>
                 <div class="step-footer">
                     <div class="vw-footer-left">
                         <button type="button" class="btn-light" data-prev="2">← Previous</button>
@@ -437,6 +443,17 @@
 .vw-code-sub { font-size: 13px; font-weight: 700; color: #64748b; }
 .vw-header-actions { display: flex; gap: 8px; align-items: center; }
 .vw-form-errors { color: #b91c1c; font-size: 12px; font-weight: 700; }
+.vw-validation-banner {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid #f3c4c4;
+    border-radius: 6px;
+    background: #fff0f0;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.45;
+}
 .vw-field-error { color: #dc2626; font-size: 11px; }
 .vw-footer-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .vw-mt-12 { margin-top: 12px; }
@@ -646,7 +663,36 @@
 
 <script>
 (() => {
+    const validation = window.SafePassValidation;
+    const formEl = document.getElementById('vendorWorkerEditForm');
     const panels = [...document.querySelectorAll('.step-panel')];
+
+    function getPanel(stepNum) {
+        return panels.find((p) => String(p.dataset.step) === String(stepNum));
+    }
+
+    function setPanelMessage(panel, message) {
+        if (!panel || !validation) return;
+        const banner = panel.querySelector('[data-step-error]');
+        if (banner) validation.showMessage(banner, message || '');
+    }
+
+    function clearPanelMessages() {
+        panels.forEach((panel) => setPanelMessage(panel, ''));
+    }
+
+    function validatePanel(panel) {
+        if (!panel || !validation) return { valid: true };
+        const result = validation.validate(panel);
+        if (!result.valid) {
+            setPanelMessage(panel, validation.describe(result));
+            validation.focusField(result.first);
+        } else {
+            setPanelMessage(panel, '');
+        }
+        return result;
+    }
+
     function showStep(stepNum) {
         panels.forEach((p) => { p.hidden = String(p.dataset.step) !== String(stepNum); });
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -655,7 +701,12 @@
         panels.forEach((p) => { p.hidden = false; });
     }
     document.querySelectorAll('[data-next]').forEach((btn) => {
-        btn.addEventListener('click', () => showStep(btn.dataset.next));
+        btn.addEventListener('click', () => {
+            const panel = btn.closest('.step-panel') || getPanel(1);
+            if (!validatePanel(panel).valid) return;
+            clearPanelMessages();
+            showStep(btn.dataset.next);
+        });
     });
     document.querySelectorAll('[data-prev]').forEach((btn) => {
         btn.addEventListener('click', () => showStep(btn.dataset.prev));
@@ -663,6 +714,11 @@
     document.querySelectorAll('[data-show-all]').forEach((btn) => {
         btn.addEventListener('click', showAll);
     });
+
+    if (validation) {
+        const fatherName = document.getElementById('id_father_name');
+        if (fatherName) fatherName.dataset.required = 'true';
+    }
 
     const typeSelect = document.getElementById('{{ form.worker_type.id_for_label }}');
     const driverSection = document.getElementById('driverLicenceSection');
@@ -677,8 +733,53 @@
     }
 
     const renewCheck = document.getElementById('id_renew_pass');
-    if (renewCheck && renewCheck.checked) {
-        showAll();
+    const renewFieldIds = [
+        'id_renew_pass_type',
+        'id_renew_start_date',
+        'id_renew_end_date',
+        'id_renew_officer',
+        'id_renew_purpose'
+    ];
+    function syncRenewRequired() {
+        const enabled = !!(renewCheck && renewCheck.checked);
+        renewFieldIds.forEach((id) => {
+            const field = document.getElementById(id);
+            if (!field) return;
+            field.required = enabled;
+            if (enabled) {
+                field.dataset.required = 'true';
+            } else {
+                field.removeAttribute('data-required');
+                if (validation) validation.clearFieldState(field);
+            }
+        });
+        if (!enabled) {
+            const panel3 = getPanel(3);
+            setPanelMessage(panel3, '');
+        }
+    }
+    if (renewCheck) {
+        renewCheck.addEventListener('change', syncRenewRequired);
+        syncRenewRequired();
+        if (renewCheck.checked) {
+            showAll();
+        }
+    }
+
+    if (formEl) {
+        formEl.addEventListener('submit', function (event) {
+            if (!validation) return;
+            const result = validation.validate(formEl, { includeHidden: true });
+            if (result.valid) return;
+            event.preventDefault();
+            const invalidPanel = result.first && result.first.closest('.step-panel');
+            const stepNum = invalidPanel ? invalidPanel.dataset.step : '1';
+            clearPanelMessages();
+            showStep(stepNum);
+            const activePanel = getPanel(stepNum) || invalidPanel;
+            setPanelMessage(activePanel, validation.describe(result));
+            validation.focusField(result.first);
+        });
     }
 
     function guardWebcamInputs() {

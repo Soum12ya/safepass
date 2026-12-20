@@ -49,14 +49,16 @@
     </div>
 
     <!-- MAIN FORM WITH STEP-BY-STEP SECTIONS ("Next" / "All Fields") -->
-    <div id="workerFormSection" {% if not aadhaar and not existing_worker %}hidden{% endif %}>
+    <div id="workerFormSection" {% if not form.aadhaar_encrypted.value and not existing_worker %}hidden{% endif %}>
         <form method="post"
               enctype="multipart/form-data"
               id="passMainForm"
               data-is-vendor="{{ is_vendor_user|yesno:'true,false' }}"
-              data-auto-party-id="{{ vendor_default_party.pk|default:'' }}">
+              data-auto-party-id="{{ vendor_default_party.pk|default:'' }}"
+              novalidate>
             {% csrf_token %}
-            {{ form.aadhaar_number.as_hidden }}
+            {{ form.aadhaar_encrypted }}
+            {% if form.aadhaar_number.errors %}<div class="form-errors">{{ form.aadhaar_number.errors }}</div>{% endif %}
             <input type="hidden" name="worker_id" id="workerIdInput" value="{% if existing_worker %}{{ existing_worker.pk }}{% endif %}">
             <input type="hidden" name="card_group" id="cardGroupInput" value="{{ card_group }}">
 
@@ -64,6 +66,7 @@
             <div class="ef-card step-panel" data-step="1">
                 <div class="ef-bar">PERSONAL DETAILS (STEP 1 OF 3)</div>
                 <div class="ef-body">
+                    <div class="ef-validation-banner" data-step-error="1" role="alert" hidden></div>
                     {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
                     <div class="ef-grid-4">
                         <div class="ef-field">
@@ -75,7 +78,7 @@
                                     {% if vendor_default_party.sap_code %}· {{ vendor_default_party.sap_code }}{% endif %}
                                 </div>
                             {% else %}
-                                <select name="party" id="partySelect">
+                                <select name="party" id="partySelect" required>
                                     <option value="">Select</option>
                                     {% for p in parties %}
                                         <option value="{{ p.pk }}"
@@ -180,6 +183,7 @@
             <div class="ef-card step-panel" data-step="2" hidden>
                 <div class="ef-bar">MEDICAL, VERIFICATION, OISD & ASSIGNMENT (STEP 2 OF 3)</div>
                 <div class="ef-body">
+                    <div class="ef-validation-banner" data-step-error="2" role="alert" hidden></div>
                     <div class="ef-grid-4">
                         <div class="ef-field">
                             <label for="id_eye_sight">Eye Sight</label>
@@ -193,12 +197,12 @@
 
                         <div class="ef-field">
                             <label for="id_health_checkup_from">Health Checkup From <span class="req">*</span></label>
-                            <input id="id_health_checkup_from" type="date" name="health_checkup_from">
+                            <input id="id_health_checkup_from" type="date" name="health_checkup_from" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_health_checkup_to">Health Checkup To <span class="req">*</span></label>
-                            <input id="id_health_checkup_to" type="date" name="health_checkup_to">
+                            <input id="id_health_checkup_to" type="date" name="health_checkup_to" required>
                         </div>
 
                         <div class="ef-field">
@@ -217,7 +221,7 @@
 
                         <div class="ef-field">
                             <label for="id_pv_ref_number">Ref <span class="req">*</span></label>
-                            <input id="id_pv_ref_number" name="pv_ref_number" placeholder="Reference No">
+                            <input id="id_pv_ref_number" name="pv_ref_number" placeholder="Reference No" required>
                         </div>
 
                         <div class="ef-field">
@@ -264,17 +268,17 @@
 
                         <div class="ef-field">
                             <label for="id_oisd_valid_from">OISD-154 Valid From <span class="req">*</span></label>
-                            <input id="id_oisd_valid_from" type="date" name="oisd_valid_from" value="{% now 'Y-m-d' %}">
+                            <input id="id_oisd_valid_from" type="date" name="oisd_valid_from" value="{% now 'Y-m-d' %}" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_oisd_valid_to">OISD-154 Valid To <span class="req">*</span></label>
-                            <input id="id_oisd_valid_to" type="date" name="oisd_valid_to">
+                            <input id="id_oisd_valid_to" type="date" name="oisd_valid_to" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="orderNumberInput">Order No <span class="req">*</span></label>
-                            <input name="order_number" id="orderNumberInput" placeholder="Order / Contract No">
+                            <input name="order_number" id="orderNumberInput" placeholder="Order / Contract No" required>
                         </div>
 
                         <div class="ef-field">
@@ -284,7 +288,7 @@
 
                         <div class="ef-field">
                             <label for="officerSelect">Officer Incharge <span class="req">*</span></label>
-                            <select name="officer" id="officerSelect">
+                            <select name="officer" id="officerSelect" required>
                                 <option value="">Select</option>
                                 {% for o in officers %}
                                     <option value="{{ o.pk }}">{{ o.employee_id }} · {{ o.user.full_name }}</option>
@@ -294,17 +298,17 @@
 
                         <div class="ef-field">
                             <label for="validFromInput">Card Valid From <span class="req">*</span></label>
-                            <input type="date" name="valid_from" id="validFromInput" value="{% now 'Y-m-d' %}">
+                            <input type="date" name="valid_from" id="validFromInput" value="{% now 'Y-m-d' %}" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="validUntilInput">Card Valid Upto <span class="req">*</span></label>
-                            <input type="date" name="valid_until" id="validUntilInput">
+                            <input type="date" name="valid_until" id="validUntilInput" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="cardTypeSelect">Card Type <span class="req">*</span></label>
-                            <select name="card_type" id="cardTypeSelect">
+                            <select name="card_type" id="cardTypeSelect" required>
                                 <option value="TEMPORARY">Temporary</option>
                                 <option value="LIMITED">Limited (PERM)</option>
                                 <option value="PERMANENT">Permanent</option>
@@ -339,6 +343,7 @@
             <div class="ef-card step-panel" data-step="3" hidden>
                 <div class="ef-bar">UPLOAD / CLICK PICTURE & GATE PASS APPLICATION (STEP 3 OF 3)</div>
                 <div class="ef-body">
+                    <div class="ef-validation-banner" data-step-error="3" role="alert" hidden></div>
                     <div class="ef-grid-4 ef-mb-12">
                         <div class="ef-field ef-span-2 ef-upload-card">
                             <label for="id_photo">Upload Picture / Camera <span class="req">*</span></label>
@@ -375,15 +380,15 @@
                         </div>
                         <div class="ef-field">
                             <label for="reqStartInput">Requested From <span class="req">*</span></label>
-                            <input type="date" name="req_start_date" id="reqStartInput" min="{% now 'Y-m-d' %}" value="{% now 'Y-m-d' %}">
+                            <input type="date" name="req_start_date" id="reqStartInput" min="{% now 'Y-m-d' %}" value="{% now 'Y-m-d' %}" required>
                         </div>
                         <div class="ef-field">
                             <label for="reqEndInput">Requested Until (Max 1 Month / 30d) <span class="req">*</span></label>
-                            <input type="date" name="req_end_date" id="reqEndInput" min="{% now 'Y-m-d' %}">
+                            <input type="date" name="req_end_date" id="reqEndInput" min="{% now 'Y-m-d' %}" required>
                         </div>
                         <div class="ef-field">
                             <label for="purposeInput">Purpose of Entry <span class="req">*</span></label>
-                            <input type="text" name="purpose" id="purposeInput" placeholder="Work / delivery / plant entry purpose">
+                            <input type="text" name="purpose" id="purposeInput" placeholder="Work / delivery / plant entry purpose" required>
                         </div>
                     </div>
 
@@ -422,6 +427,17 @@
     text-transform: uppercase;
 }
 .ef-body { padding: 12px 14px; }
+.ef-validation-banner {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid #f3c4c4;
+    border-radius: 6px;
+    background: #fff0f0;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.45;
+}
 .ef-mb-12 { margin-bottom: 12px; }
 .ef-footer-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .ef-submit-btn { padding: 9px 22px; }
@@ -570,9 +586,16 @@
     const badge = document.getElementById('aadhaarStatusBadge');
     const msg = document.getElementById('lookupMessage');
     const section = document.getElementById('workerFormSection');
-    const saveHidden = document.querySelector('input[name=aadhaar_number]');
+    const saveHidden = document.querySelector('input[name=aadhaar_encrypted]');
     const workerIdInput = document.getElementById('workerIdInput');
     const formEl = document.getElementById('passMainForm');
+    const photoInput = document.getElementById('id_photo');
+    const validation = window.SafePassValidation;
+
+    if (validation && formEl) {
+        const fatherNameField = formEl.querySelector('[name="father_name"]');
+        if (fatherNameField) fatherNameField.dataset.required = 'true';
+    }
 
     const topIssueDate = document.getElementById('topIssueDate');
     const topCardType = document.getElementById('topCardType');
@@ -588,6 +611,33 @@
     }
 
     const stepPanels = [...document.querySelectorAll('.step-panel')];
+
+    function getPanel(stepNum) {
+        return stepPanels.find((p) => String(p.dataset.step) === String(stepNum));
+    }
+
+    function setPanelMessage(panel, message) {
+        if (!panel || !validation) return;
+        const banner = panel.querySelector('[data-step-error]');
+        if (banner) validation.showMessage(banner, message || '');
+    }
+
+    function clearPanelMessages() {
+        stepPanels.forEach((panel) => setPanelMessage(panel, ''));
+    }
+
+    function validatePanel(panel) {
+        if (!panel || !validation) return { valid: true };
+        const result = validation.validate(panel);
+        if (!result.valid) {
+            setPanelMessage(panel, validation.describe(result));
+            validation.focusField(result.first);
+        } else {
+            setPanelMessage(panel, '');
+        }
+        return result;
+    }
+
     function goToStep(stepNum) {
         stepPanels.forEach((p) => { p.hidden = String(p.dataset.step) !== String(stepNum); });
         if (typeof window.initWebcamUploads === 'function') window.initWebcamUploads();
@@ -598,7 +648,12 @@
         if (typeof window.initWebcamUploads === 'function') window.initWebcamUploads();
     }
     document.querySelectorAll('[data-next]').forEach((btn) => {
-        btn.addEventListener('click', () => goToStep(btn.dataset.next));
+        btn.addEventListener('click', () => {
+            const panel = btn.closest('.step-panel') || getPanel(1);
+            if (!validatePanel(panel).valid) return;
+            clearPanelMessages();
+            goToStep(btn.dataset.next);
+        });
     });
     document.querySelectorAll('[data-prev]').forEach((btn) => {
         btn.addEventListener('click', () => goToStep(btn.dataset.prev));
@@ -729,8 +784,13 @@
         msg.textContent = 'Verifying ID number\u2026';
 
         try {
+            if (!window.AadhaarCrypto) {
+                throw new Error('Browser encryption script is not loaded. Please refresh the page (Ctrl+F5).');
+            }
+            const token = await window.AadhaarCrypto.encrypt(digits);
+            if (saveHidden) saveHidden.value = token;
             const u = new URL('{% url "admin_aadhaar_lookup" %}', location.origin);
-            u.searchParams.set('aadhaar', digits);
+            u.searchParams.set('token', token);
             const r = await fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             const d = await r.json();
             if (!r.ok || !d.success) throw new Error(d.message || 'Lookup failed');
@@ -749,7 +809,7 @@
             boxWrap.classList.add('is-valid');
             tick.hidden = false;
             badge.className = 'ef-status-badge valid';
-            if (saveHidden) saveHidden.value = digits;
+            if (saveHidden) saveHidden.value = token;
 
             if (d.found && d.worker_data) {
                 badge.textContent = 'Existing (' + d.worker_code + ')';
@@ -760,6 +820,16 @@
                 Object.keys(wd).forEach(k => {
                     if (!['party_id', 'truck_id', 'vendor_id', 'officer_id', 'card_type'].includes(k)) setField(k, wd[k]);
                 });
+                if (photoInput) {
+                    const hasPhoto = !!d.has_photo;
+                    photoInput.required = !hasPhoto;
+                    if (hasPhoto) {
+                        photoInput.removeAttribute('data-required');
+                        if (validation) validation.clearFieldState(photoInput);
+                    } else {
+                        photoInput.dataset.required = 'true';
+                    }
+                }
                 syncDriverFields();
                 if (isVendorUser && autoPartyId) {
                     party.value = autoPartyId;
@@ -776,11 +846,28 @@
                     setField('card_type', wd.card_type);
                     if (topCardType) topCardType.value = wd.card_type;
                 }
+                const latestApplication = d.latest_application;
+                if (latestApplication) {
+                    if (latestApplication.pass_type) setField('pass_type', latestApplication.pass_type);
+                    if (latestApplication.purpose !== undefined && latestApplication.purpose !== null) {
+                        setField('purpose', latestApplication.purpose);
+                    }
+                }
+                const latestPass = d.latest_pass;
+                if (latestPass && latestPass.pass_number) {
+                    msg.textContent += ' Existing pass ' + latestPass.pass_number
+                        + ' will be retained after approval.';
+                }
             } else {
                 badge.textContent = 'ID Number is Valid';
                 msg.style.color = '#15803d';
                 msg.textContent = 'ID verified. Complete Step 1 \u2192 Next \u2192 Step 2 \u2192 Next \u2192 Step 3.';
                 clearWorkerFields();
+                if (photoInput) {
+                    photoInput.required = true;
+                    photoInput.dataset.required = 'true';
+                    if (validation) validation.clearFieldState(photoInput);
+                }
             }
 
             section.hidden = false;
@@ -803,6 +890,7 @@
                 runAadhaarLookup(digits);
             } else {
                 lastQueried = '';
+                if (saveHidden) saveHidden.value = '';
                 boxWrap.classList.remove('is-valid', 'is-invalid');
                 tick.hidden = true; cross.hidden = true; badge.hidden = true; section.hidden = true;
                 msg.style.color = '#475569';
@@ -845,11 +933,49 @@
         syncPassToggle();
     }
 
+    if (formEl) {
+        formEl.addEventListener('submit', function (event) {
+            const hasWorkerId = workerIdInput && workerIdInput.value.trim();
+            const hasToken = saveHidden && saveHidden.value.trim();
+            if (!hasWorkerId && !hasToken) {
+                event.preventDefault();
+                clearPanelMessages();
+                goToStep(1);
+                setPanelMessage(
+                    getPanel(1),
+                    'Please verify the 12-digit ID number before submitting the form.'
+                );
+                if (msg) {
+                    msg.style.color = '#dc2626';
+                    msg.textContent = 'Please verify the 12-digit ID number before submitting the form.';
+                }
+                if (input) {
+                    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    input.focus();
+                }
+                return;
+            }
+            if (!validation) return;
+            const result = validation.validate(formEl, { includeHidden: true });
+            if (result.valid) return;
+            event.preventDefault();
+            const invalidPanel = result.first && result.first.closest('.step-panel');
+            const stepNum = invalidPanel ? invalidPanel.dataset.step : '1';
+            clearPanelMessages();
+            goToStep(stepNum);
+            const activePanel = getPanel(stepNum) || invalidPanel;
+            setPanelMessage(activePanel, validation.describe(result));
+            validation.focusField(result.first);
+        });
+    }
+
     const resetBtn = document.getElementById('resetNewBtn');
     if (resetBtn) {
         resetBtn.addEventListener('click', () => {
             clearWorkerFields();
+            clearPanelMessages();
             if (input) { input.value = ''; input.focus(); }
+            if (saveHidden) saveHidden.value = '';
             lastQueried = '';
             boxWrap.classList.remove('is-valid', 'is-invalid');
             tick.hidden = true; cross.hidden = true; badge.hidden = true; section.hidden = true;
@@ -859,12 +985,14 @@
     applyAutoParty();
 
     if (input && /^\d{12}$/.test(input.value.trim())) {
+        runAadhaarLookup(input.value.trim());
+    } else if (saveHidden && saveHidden.value) {
         boxWrap.classList.add('is-valid');
         tick.hidden = false;
         badge.hidden = false;
         badge.className = 'ef-status-badge valid';
         badge.textContent = 'ID Number is Valid';
-        if (saveHidden && workerIdInput && !workerIdInput.value) saveHidden.value = input.value.trim();
+        section.hidden = false;
         goToStep(1);
     }
 })();

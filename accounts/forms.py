@@ -22,6 +22,7 @@ from .models import (
 from pathlib import Path
 from django.db import transaction, models
 from django.utils import timezone
+from .aadhaar_tokens import normalize_token as normalize_aadhaar_token
 
 
 def validate_upload(uploaded_file):
@@ -216,7 +217,7 @@ class VendorRegistrationForm(forms.Form):
     aadhaar_number = forms.CharField(
         min_length=12,
         max_length=12,
-        required=True,
+        required=False,
         label="Aadhaar number",
         widget=forms.TextInput(attrs={
             "placeholder": "Enter 12-digit Aadhaar number",
@@ -224,7 +225,11 @@ class VendorRegistrationForm(forms.Form):
             "maxlength": "12",
             "autocomplete": "off",
         }),
-        help_text="Mandatory. Visible only to authorised Admin users.",
+        help_text="Encrypted in your browser before saving. Visible only to authorised Admin users.",
+    )
+    aadhaar_encrypted = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(attrs={"autocomplete": "off"}),
     )
     operations_description = forms.CharField(
         required=True,
@@ -287,10 +292,21 @@ class VendorRegistrationForm(forms.Form):
         return value
 
     def clean_aadhaar_number(self):
-        value = self.cleaned_data.get("aadhaar_number", "").strip()
-        if not value.isascii() or not value.isdigit() or len(value) != 12:
+        value = (self.cleaned_data.get("aadhaar_number", "") or "").strip()
+        if value and (not value.isascii() or not value.isdigit() or len(value) != 12):
             raise ValidationError("Enter a valid 12-digit Aadhaar number.")
         return value
+
+    def clean_aadhaar_encrypted(self):
+        token = (self.cleaned_data.get("aadhaar_encrypted", "") or "").strip()
+        if not token:
+            raise ValidationError(
+                "Aadhaar encryption failed in the browser. Enable JavaScript and try again."
+            )
+        try:
+            return normalize_aadhaar_token(token)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
 
     def clean_operations_description(self):
         value = self.cleaned_data.get("operations_description", "").strip()
@@ -348,8 +364,8 @@ class VendorRegistrationForm(forms.Form):
             company_type=data["company_type"],
             operations_description=data["operations_description"],
         )
-        # Encrypt Aadhaar immediately; do not persist the legacy plaintext field.
-        profile.set_aadhaar_number(data["aadhaar_number"])
+        # Store the JavaScript-encrypted token; never persist plaintext Aadhaar.
+        profile.set_aadhaar_token(data["aadhaar_encrypted"])
         profile.vendor_code = f"IOCL-KBP-V{profile.pk:05d}"
         profile.save(update_fields=[
             "vendor_code",
@@ -494,7 +510,11 @@ class WorkerForm(forms.ModelForm):
             "maxlength": "12",
             "autocomplete": "off",
         }),
-        help_text="Aadhaar is encrypted before it is saved.",
+        help_text="Aadhaar is encrypted in your browser before it is saved.",
+    )
+    aadhaar_encrypted = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(attrs={"autocomplete": "off"}),
     )
 
     skill_entity = forms.ModelChoiceField(
@@ -571,6 +591,7 @@ class WorkerForm(forms.ModelForm):
         # Keep legacy fields available for compatibility with existing records.
         # A selected master value is copied into these fields during save().
         self.fields["worker_type"].required = True
+        self.fields["father_name"].required = True
         self.fields["designation"].required = True
 
         self.fields["photo"].required = not bool(
@@ -601,13 +622,33 @@ class WorkerForm(forms.ModelForm):
 
     def clean_aadhaar_number(self):
         aadhaar = (self.cleaned_data.get("aadhaar_number") or "").strip()
-        if not aadhaar:
-            if self.instance and self.instance.pk and self.instance.aadhaar_encrypted:
-                return ""
-            raise ValidationError("Aadhaar Card Number is mandatory.")
-        if not aadhaar.isascii() or not aadhaar.isdigit() or len(aadhaar) != 12:
+        if aadhaar and (
+            not aadhaar.isascii() or not aadhaar.isdigit() or len(aadhaar) != 12
+        ):
             raise ValidationError("Enter a valid 12-digit Aadhaar number.")
         return aadhaar
+
+    def clean(self):
+        cleaned = super().clean()
+        token = (cleaned.get("aadhaar_encrypted") or "").strip()
+        plain = (cleaned.get("aadhaar_number") or "").strip()
+        has_existing = bool(
+            self.instance and self.instance.pk and self.instance.aadhaar_encrypted
+        )
+
+        if token:
+            try:
+                cleaned["aadhaar_encrypted"] = normalize_aadhaar_token(token)
+            except ValueError as exc:
+                self.add_error("aadhaar_encrypted", str(exc))
+        elif plain:
+            self.add_error(
+                "aadhaar_number",
+                "Aadhaar encryption failed in the browser. Enable JavaScript and try again.",
+            )
+        elif not has_existing:
+            self.add_error("aadhaar_number", "Aadhaar Card Number is mandatory.")
+        return cleaned
 
     def clean_mobile(self):
         mobile = self.cleaned_data["mobile"].strip()
@@ -632,12 +673,12 @@ class WorkerForm(forms.ModelForm):
 
     def save(self, commit=True):
         worker = super().save(commit=False)
-        aadhaar = self.cleaned_data.get("aadhaar_number")
+        aadhaar_token = self.cleaned_data.get("aadhaar_encrypted")
         skill = self.cleaned_data.get("skill_entity")
         designation_entity = self.cleaned_data.get("designation_entity")
 
-        if aadhaar:
-            worker.set_aadhaar_number(aadhaar)
+        if aadhaar_token:
+            worker.set_aadhaar_token(aadhaar_token)
 
         worker.skill_entity = skill
         worker.designation_entity = designation_entity

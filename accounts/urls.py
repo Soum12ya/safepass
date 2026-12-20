@@ -16,6 +16,10 @@ urlpatterns = [
     path('logout/', views.logout_view, name='logout'),
     path('register/', views.register_vendor, name='register_vendor'),
 
+    # Browser JS served through Django (works even if /static/ is not aliased)
+    path('js/aadhaar-crypto.js', views.aadhaar_crypto_js, name='aadhaar_crypto_js'),
+    path('js/form-validation.js', views.form_validation_js, name='form_validation_js'),
+
     # Password recovery
     path('password/forgot/', views.forgot_password, name='forgot_password'),
     path('password/verify/', views.verify_otp, name='verify_otp'),

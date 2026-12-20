@@ -37,7 +37,9 @@
                 <div class="ef-grid-4" style="flex:1;">
                     <div class="ef-field ef-highlight">
                         <label>Aadhaar Number (Full)</label>
-                        <input type="text" readonly value="{% if full_aadhaar %}{{ full_aadhaar }}{% else %}XXXX-XXXX-{{ worker.aadhaar_last4|default:'----' }}{% endif %}">
+                        <input type="text" readonly
+                               value="XXXX-XXXX-{{ worker.aadhaar_last4|default:'----' }}"
+                               {% if worker.aadhaar_encrypted %}data-aadhaar-token="{{ worker.aadhaar_encrypted }}"{% endif %}>
                     </div>
                     <div class="ef-field">
                         <label>Full Name</label>
@@ -131,7 +133,7 @@
                 </div>
                 <div class="ef-field">
                     <label>Issued Pass No</label>
-                    <input type="text" readonly value="{% if application.issued_pass %}{{ application.issued_pass.pass_number }}{% else %}Not Issued Yet{% endif %}">
+                    <input type="text" readonly value="{% if application.effective_pass %}{{ application.effective_pass.pass_number }}{% else %}Not Issued Yet{% endif %}">
                 </div>
 
                 <div class="ef-field">

@@ -13,6 +13,11 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
             <span class="app-status-badge st-{{ application.status|lower }}">{{ application.get_status_display }}</span>
+            {% if application.effective_pass and application.effective_pass.is_expired %}
+                <span class="app-status-badge st-rejected">CARD EXPIRED</span>
+            {% elif application.effective_pass and application.effective_pass.is_expiring_soon %}
+                <span class="app-status-badge st-pending">CARD EXPIRING SOON</span>
+            {% endif %}
             <a class="btn-light" href="{% url 'admin_worker_detail' worker.pk %}">Worker Profile</a>
             <a class="btn-light" href="{% url 'admin_application_list' %}">← All Applications</a>
         </div>
@@ -212,24 +217,37 @@
                         </select>
                     </div>
                     <div class="ef-field">
-                        <label>Start Date</label>
-                        <input type="date" name="requested_start_date" value="{{ application.requested_start_date|date:'Y-m-d' }}" required>
+                        <label>Card Valid From</label>
+                        <input type="date" name="requested_start_date" value="{{ edit_valid_from|date:'Y-m-d' }}" required>
                     </div>
                     <div class="ef-field">
-                        <label>End Date</label>
-                        <input type="date" name="requested_end_date" value="{{ application.requested_end_date|date:'Y-m-d' }}" required>
+                        <label>Card Valid Upto</label>
+                        <input type="date" name="requested_end_date" value="{{ edit_valid_until|date:'Y-m-d' }}" required>
                     </div>
                     <div class="ef-field">
                         <label>Assigned Officer</label>
                         <select name="assigned_officer">
+                            <option value="">Select Officer</option>
                             {% for o in officers %}
-                                <option value="{{ o.pk }}" {% if application.assigned_officer_id == o.pk %}selected{% endif %}>
+                                <option value="{{ o.pk }}" {% if edit_officer_id|stringformat:'s' == o.pk|stringformat:'s' %}selected{% endif %}>
                                     {{ o.employee_id }} · {{ o.user.full_name }}
                                 </option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="ef-field ef-span-4" style="flex-direction:row;align-items:center;gap:8px;">
+                    <div class="ef-field">
+                        <label>Card Type</label>
+                        <select name="card_type">
+                            {% for val, lbl in card_types %}
+                                <option value="{{ val }}" {% if edit_card_type == val %}selected{% endif %}>{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="ef-field">
+                        <label>Order / Contract No</label>
+                        <input type="text" name="order_number" value="{{ edit_order_number }}" placeholder="Order / Contract No">
+                    </div>
+                    <div class="ef-field ef-span-2" style="flex-direction:row;align-items:center;gap:8px;">
                         <input type="text" name="purpose" value="{{ application.purpose }}" placeholder="Purpose of entry" style="flex:1;">
                         <button type="submit" class="btn-primary" style="padding:6px 14px;font-size:12px;">Save Changes</button>
                     </div>
@@ -353,7 +371,8 @@
     text-transform: uppercase;
     margin: 0;
 }
-.ef-field input {
+.ef-field input,
+.ef-field select {
     width: 100%;
     border: none !important;
     background: transparent !important;

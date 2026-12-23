@@ -13,6 +13,11 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <span class="app-status-badge st-{{ application.status|lower }}">{{ application.get_status_display }}</span>
+            {% if issued_pass and issued_pass.is_expired %}
+                <span class="app-status-badge st-rejected">CARD EXPIRED</span>
+            {% elif issued_pass and issued_pass.is_expiring_soon %}
+                <span class="app-status-badge st-pending">CARD EXPIRING SOON</span>
+            {% endif %}
             {% if issued_pass %}
                 <a class="btn-primary" href="{% url 'gate_pass_pdf' issued_pass.pk %}" target="_blank" style="padding:7px 14px;font-size:12px;">🖨 Print / Download Pass</a>
             {% endif %}

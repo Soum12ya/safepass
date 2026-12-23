@@ -7,6 +7,9 @@
             <span class="eyebrow">MASTER / TT / LIST</span>
             <h1 style="margin:2px 0;">TT Master</h1>
         </div>
+        <div class="heading-actions">
+            <a class="btn-primary" href="{% url 'tt_add' %}">+ Add TT</a>
+        </div>
     </div>
 
     <!-- TRUCK SEARCH CARD -->
@@ -54,7 +57,7 @@
                             <td class="col-num"><b>{{ forloop.counter }}</b></td>
                             <td class="col-party">
                                 <a href="{% url 'party_detail' t.party.pk %}" class="tt-link">
-                                    {{ t.party.sap_code|default:t.party.name }}
+                                    {{ t.party.name }}{% if t.party.sap_code %} · {{ t.party.sap_code }}{% endif %}
                                 </a>
                             </td>
                             <td class="col-tt">

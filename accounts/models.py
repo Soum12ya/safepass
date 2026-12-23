@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.utils import timezone
@@ -306,6 +307,15 @@ class Party(models.Model):
         help_text="Leave blank for a centrally managed Admin party.",
     )
     category_type = models.CharField(max_length=20, choices=Categories.choices)
+    category_entity = models.ForeignKey(
+        "EntityMaster",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="parties",
+        verbose_name="Category Type",
+        help_text="Category type selected from the Entity Master.",
+    )
     sap_code = models.CharField(max_length=40, unique=True, null=True, blank=True, default=None)
     name = models.CharField(max_length=200)
     email = models.EmailField(blank=True, default="")
@@ -340,7 +350,12 @@ class Party(models.Model):
         indexes = [models.Index(fields=["vendor", "name"])]
 
     def __str__(self):
-        return f"{self.name} ({self.sap_code or self.get_category_type_display()})"
+        category_label = (
+            self.category_entity.name
+            if self.category_entity_id
+            else self.get_category_type_display()
+        )
+        return f"{self.name} ({self.sap_code or category_label})"
 
 
 # =========================================================
@@ -708,6 +723,14 @@ class Worker(models.Model):
 
     designation = models.CharField(max_length=120)
 
+    # Step 2 compliance details shown on the worker / pass edit form.
+    form_j = models.CharField(max_length=3, blank=True, default="")
+    form_h = models.CharField(max_length=3, blank=True, default="")
+    induction_training = models.CharField(max_length=3, blank=True, default="")
+    induction_valid_until = models.DateField(null=True, blank=True)
+    oisd_valid_from = models.DateField(null=True, blank=True)
+    oisd_valid_until = models.DateField(null=True, blank=True)
+
     joining_date = models.DateField()
 
     emergency_contact_name = models.CharField(
@@ -958,7 +981,6 @@ class WorkerDrivingLicence(models.Model):
 class WorkerAssignment(models.Model):
     class CardTypes(models.TextChoices):
         LIMITED = "LIMITED", "Limited"
-        TEMPORARY = "TEMPORARY", "Temporary"
         PERMANENT = "PERMANENT", "Permanent"
 
     class Status(models.TextChoices):
@@ -987,6 +1009,24 @@ class WorkerAssignment(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def is_expired(self):
+        return bool(self.valid_until and self.valid_until < timezone.localdate())
+
+    @property
+    def is_expiring_soon(self):
+        if not self.valid_until or self.is_expired:
+            return False
+        return self.valid_until <= timezone.localdate() + timedelta(days=7)
+
+    @property
+    def validity_status(self):
+        if self.is_expired:
+            return "EXPIRED"
+        if self.is_expiring_soon:
+            return "EXPIRING"
+        return "VALID"
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -1194,6 +1234,24 @@ class GatePass(models.Model):
     issued_at = models.DateTimeField(auto_now_add=True)
 
     is_active = models.BooleanField(default=True)
+
+    @property
+    def is_expired(self):
+        return bool(self.valid_until and self.valid_until < timezone.localdate())
+
+    @property
+    def is_expiring_soon(self):
+        if not self.valid_until or self.is_expired:
+            return False
+        return self.valid_until <= timezone.localdate() + timedelta(days=7)
+
+    @property
+    def validity_status(self):
+        if self.is_expired:
+            return "EXPIRED"
+        if self.is_expiring_soon:
+            return "EXPIRING"
+        return "VALID"
 
     @classmethod
     def latest_for_worker(cls, worker):

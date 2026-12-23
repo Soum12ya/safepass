@@ -27,8 +27,18 @@
                     <option value="100" {% if page_size == '100' %}selected{% endif %}>Show 100 Results</option>
                 </select>
 
+                <select name="validity" class="tl-size-select" onchange="this.form.submit()">
+                    <option value="">-- All Validity --</option>
+                    {% for val, lbl in validity_choices %}
+                        <option value="{{ val }}" {% if selected_validity == val %}selected{% endif %}>{{ lbl }}</option>
+                    {% endfor %}
+                </select>
+
+                {% if selected_card_type %}<input type="hidden" name="card_type" value="{{ selected_card_type }}">{% endif %}
+                {% if renew_only %}<input type="hidden" name="renew" value="1">{% endif %}
+
                 <button type="submit" class="tl-search-btn">🔍 Search</button>
-                {% if q or selected_card_type or renew_only %}
+                {% if q or selected_card_type or selected_validity or renew_only %}
                     <a class="btn-light" href="{% url 'card_list' card_group=card_group %}">Reset</a>
                 {% endif %}
             </form>
@@ -42,6 +52,8 @@
             <form method="get" style="display:inline-flex;align-items:center;gap:8px;margin:0;">
                 {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
                 {% if page_size %}<input type="hidden" name="page_size" value="{{ page_size }}">{% endif %}
+                {% if selected_validity %}<input type="hidden" name="validity" value="{{ selected_validity }}">{% endif %}
+                {% if renew_only %}<input type="hidden" name="renew" value="1">{% endif %}
                 <select name="card_type" class="tl-cardtype-select" onchange="this.form.submit()">
                     <option value="">-- Select Card Type --</option>
                     {% for val, lbl in card_types %}
@@ -114,7 +126,9 @@
                             </td>
                             <td>
                                 {% if a and a.valid_until %}
-                                    <span class="tl-valid-pill">{{ a.valid_until|date:"d-m-Y" }}</span>
+                                    <span class="tl-valid-pill{% if a.is_expired %} is-expired{% elif a.is_expiring_soon %} is-expiring{% endif %}">{{ a.valid_until|date:"d-m-Y" }}</span>
+                                {% elif app and app.effective_pass and app.effective_pass.valid_until %}
+                                    <span class="tl-valid-pill{% if app.effective_pass.is_expired %} is-expired{% elif app.effective_pass.is_expiring_soon %} is-expiring{% endif %}">{{ app.effective_pass.valid_until|date:"d-m-Y" }}</span>
                                 {% elif app and app.requested_end_date %}
                                     <span class="tl-valid-pill">{{ app.requested_end_date|date:"d-m-Y" }}</span>
                                 {% else %}
@@ -122,10 +136,20 @@
                                 {% endif %}
                             </td>
                             <td>
-                                {% if w.is_active %}
-                                    <span class="tl-status-valid">VALID</span>
-                                {% else %}
+                                {% if not w.is_active %}
                                     <span class="tl-status-invalid">INACTIVE</span>
+                                {% elif a and a.is_expired %}
+                                    <span class="tl-status-invalid">EXPIRED</span>
+                                {% elif a and a.is_expiring_soon %}
+                                    <span class="tl-status-expiring">EXPIRING SOON</span>
+                                {% elif a and a.status != 'ACTIVE' %}
+                                    <span class="tl-status-invalid">INACTIVE</span>
+                                {% elif app and app.effective_pass and app.effective_pass.is_expired %}
+                                    <span class="tl-status-invalid">EXPIRED</span>
+                                {% elif app and app.effective_pass and app.effective_pass.is_expiring_soon %}
+                                    <span class="tl-status-expiring">EXPIRING SOON</span>
+                                {% else %}
+                                    <span class="tl-status-valid">VALID</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -222,7 +246,7 @@
 .ef-body { padding: 12px 14px; }
 .tl-search-row {
     display: grid;
-    grid-template-columns: 2.2fr 1fr auto auto;
+    grid-template-columns: 2fr 1fr 1fr auto auto;
     gap: 10px;
     align-items: center;
 }
@@ -285,8 +309,18 @@
     font-size: 11px;
     font-weight: 700;
 }
+.tl-valid-pill.is-expired { background: #dc2626; }
+.tl-valid-pill.is-expiring { background: #d97706; }
 .tl-status-valid {
     background: #15803d;
+    color: #ffffff;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+}
+.tl-status-expiring {
+    background: #d97706;
     color: #ffffff;
     padding: 3px 8px;
     border-radius: 4px;

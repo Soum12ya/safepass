@@ -34,6 +34,9 @@
                                 {{ field.label }}{% if field.field.required %}<span class="req">*</span>{% endif %}
                             </label>
                             {{ field }}
+                            {% if field.help_text %}
+                                <small class="ef-req-hint">{{ field.help_text }}</small>
+                            {% endif %}
                             {% if field.field.required %}
                                 <small class="ef-req-hint">Required</small>
                             {% endif %}

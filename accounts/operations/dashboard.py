@@ -1,7 +1,7 @@
 """Admin Dashboard matching E-SafePass 9-KPI layout and 7-day issued tables."""
 from datetime import timedelta
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -73,36 +73,30 @@ def admin_dashboard(request):
     driver_helper_total = Worker.objects.filter(
         worker_type__in=DRIVER_HELPER_TYPES
     ).count()
-    driver_helper_limited_per = WorkerAssignment.objects.filter(
+    driver_helper_limited = WorkerAssignment.objects.filter(
         worker__worker_type__in=DRIVER_HELPER_TYPES,
         status=WorkerAssignment.Status.ACTIVE,
-        card_type__in=[
-            WorkerAssignment.CardTypes.LIMITED,
-            WorkerAssignment.CardTypes.PERMANENT,
-        ],
+        card_type=WorkerAssignment.CardTypes.LIMITED,
     ).count()
-    driver_helper_temp = WorkerAssignment.objects.filter(
+    driver_helper_permanent = WorkerAssignment.objects.filter(
         worker__worker_type__in=DRIVER_HELPER_TYPES,
         status=WorkerAssignment.Status.ACTIVE,
-        card_type=WorkerAssignment.CardTypes.TEMPORARY,
+        card_type=WorkerAssignment.CardTypes.PERMANENT,
     ).count()
 
     # Row 2: Contract Worker / Guard KPIs
     contract_worker_total = Worker.objects.filter(
         worker_type__in=CONTRACT_WORKER_TYPES
     ).count()
+    contract_worker_limited = WorkerAssignment.objects.filter(
+        worker__worker_type__in=CONTRACT_WORKER_TYPES,
+        status=WorkerAssignment.Status.ACTIVE,
+        card_type=WorkerAssignment.CardTypes.LIMITED,
+    ).count()
     contract_worker_permanent = WorkerAssignment.objects.filter(
         worker__worker_type__in=CONTRACT_WORKER_TYPES,
         status=WorkerAssignment.Status.ACTIVE,
-        card_type__in=[
-            WorkerAssignment.CardTypes.PERMANENT,
-            WorkerAssignment.CardTypes.LIMITED,
-        ],
-    ).count()
-    contract_worker_temp = WorkerAssignment.objects.filter(
-        worker__worker_type__in=CONTRACT_WORKER_TYPES,
-        status=WorkerAssignment.Status.ACTIVE,
-        card_type=WorkerAssignment.CardTypes.TEMPORARY,
+        card_type=WorkerAssignment.CardTypes.PERMANENT,
     ).count()
 
     # Row 3: Blacklist & Renewal KPIs
@@ -110,6 +104,41 @@ def admin_dashboard(request):
     suspension_total = SuspensionRecord.objects.filter(is_active=True).count()
     renew_driver_count = _renewal_due_count(DRIVER_HELPER_TYPES, today, renew_horizon)
     renew_contract_count = _renewal_due_count(CONTRACT_WORKER_TYPES, today, renew_horizon)
+
+    latest_application_id = GatePassApplication.objects.filter(
+        worker_id=OuterRef("worker_id")
+    ).order_by("-created_at", "-pk").values("pk")[:1]
+    latest_pass_number = GatePass.objects.filter(
+        application__worker_id=OuterRef("worker_id")
+    ).order_by("-issued_at", "-pk").values("pass_number")[:1]
+
+    # Cards whose validity has expired or is about to expire.
+    card_due_base = (
+        WorkerAssignment.objects.select_related(
+            "worker",
+            "party",
+            "truck",
+            "officer_in_charge__user",
+        )
+        .annotate(
+            latest_application_id=Subquery(latest_application_id),
+            latest_pass_number=Subquery(latest_pass_number),
+        )
+        .filter(
+            status=WorkerAssignment.Status.ACTIVE,
+            valid_until__isnull=False,
+        )
+    )
+    expired_cards_qs = card_due_base.filter(valid_until__lt=today).order_by(
+        "valid_until", "-pk"
+    )
+    expiring_cards_qs = card_due_base.filter(
+        valid_until__gte=today, valid_until__lte=renew_horizon
+    ).order_by("valid_until", "-pk")
+    expired_card_count = expired_cards_qs.count()
+    expiring_card_count = expiring_cards_qs.count()
+    expired_cards = expired_cards_qs[:25]
+    expiring_cards = expiring_cards_qs[:25]
 
     # Issued in last 7 days: Driver / Helper
     recent_driver_passes = (
@@ -141,6 +170,7 @@ def admin_dashboard(request):
     # Fallback: recent active assignments from last 7 days if no formal GatePass issued yet
     recent_driver_assignments = (
         WorkerAssignment.objects.select_related("worker", "party", "truck")
+        .annotate(latest_application_id=Subquery(latest_application_id))
         .filter(
             worker__worker_type__in=DRIVER_HELPER_TYPES,
             created_at__date__gte=seven_days_ago,
@@ -149,11 +179,26 @@ def admin_dashboard(request):
     )
     recent_contract_assignments = (
         WorkerAssignment.objects.select_related("worker", "party")
+        .annotate(latest_application_id=Subquery(latest_application_id))
         .filter(
             worker__worker_type__in=CONTRACT_WORKER_TYPES,
             created_at__date__gte=seven_days_ago,
         )
         .order_by("-created_at")[:15]
+    )
+
+    # Latest 5 gate pass applications across every status.
+    recent_applications = (
+        GatePassApplication.objects.select_related(
+            "worker",
+            "worker__vendor",
+            "assignment__party",
+            "assignment__truck",
+            "assigned_officer__user",
+            "issued_pass",
+            "renewed_pass",
+        )
+        .order_by("-created_at", "-pk")[:5]
     )
 
     # Vendor & Master summary (preserves existing admin dashboard visibility)
@@ -164,20 +209,28 @@ def admin_dashboard(request):
     context = {
         # 9-Card KPI Grid (matches E-SafePass dashboard screenshot)
         "driver_helper_total": driver_helper_total,
-        "driver_helper_limited_per": driver_helper_limited_per,
-        "driver_helper_temp": driver_helper_temp,
+        "driver_helper_limited": driver_helper_limited,
+        "driver_helper_permanent": driver_helper_permanent,
         "contract_worker_total": contract_worker_total,
+        "contract_worker_limited": contract_worker_limited,
         "contract_worker_permanent": contract_worker_permanent,
-        "contract_worker_temp": contract_worker_temp,
         "blacklist_total": blacklist_total,
         "suspension_total": suspension_total,
         "renew_driver_count": renew_driver_count,
         "renew_contract_count": renew_contract_count,
+        # Expired / expiring card validity
+        "today": today,
+        "renew_horizon": renew_horizon,
+        "expired_cards": expired_cards,
+        "expiring_cards": expiring_cards,
+        "expired_card_count": expired_card_count,
+        "expiring_card_count": expiring_card_count,
         # 7-Day Issued Tables
         "recent_driver_passes": recent_driver_passes,
         "recent_contract_passes": recent_contract_passes,
         "recent_driver_assignments": recent_driver_assignments,
         "recent_contract_assignments": recent_contract_assignments,
+        "recent_applications": recent_applications,
         # Existing Vendor & Operations summary
         "total_vendors": VendorProfile.objects.count(),
         "pending_vendors": VendorProfile.objects.filter(

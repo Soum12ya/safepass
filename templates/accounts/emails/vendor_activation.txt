@@ -1,0 +1,15 @@
+Hello {{ contact_person }},
+
+Your vendor account for {{ party_name }} has been created on SafePass
+(IOCL Karnal Gate Pass Portal).
+
+Click the link below to verify your email address and activate your login:
+
+{{ activation_url }}
+
+This link is valid for 3 days. If you did not register for SafePass, please
+ignore this email.
+
+Regards,
+SafePass Support
+support@safepass.subhita.com

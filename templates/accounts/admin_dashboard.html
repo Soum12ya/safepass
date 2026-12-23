@@ -35,19 +35,19 @@
         <a href="{% url 'card_list' card_group='driver-helper' %}?card_type=LIMITED" class="esafe-kpi kpi-green">
             <div class="esafe-kpi-meta">
                 <span class="esafe-kpi-icon">🪪</span>
-                <div class="esafe-kpi-title">Limited (PER)</div>
+                <div class="esafe-kpi-title">Limited</div>
                 <div class="esafe-kpi-sub">Cards</div>
             </div>
-            <div class="esafe-kpi-num">{{ driver_helper_limited_per|default:0 }}</div>
+            <div class="esafe-kpi-num">{{ driver_helper_limited|default:0 }}</div>
         </a>
 
-        <a href="{% url 'card_list' card_group='driver-helper' %}?card_type=TEMPORARY" class="esafe-kpi kpi-cyan">
+        <a href="{% url 'card_list' card_group='driver-helper' %}?card_type=PERMANENT" class="esafe-kpi kpi-cyan">
             <div class="esafe-kpi-meta">
                 <span class="esafe-kpi-icon">⏱</span>
-                <div class="esafe-kpi-title">Temporary</div>
+                <div class="esafe-kpi-title">Permanent</div>
                 <div class="esafe-kpi-sub">Driver / Helper Cards</div>
             </div>
-            <div class="esafe-kpi-num">{{ driver_helper_temp|default:0 }}</div>
+            <div class="esafe-kpi-num">{{ driver_helper_permanent|default:0 }}</div>
         </a>
 
         <!-- Row 2: Contract Worker / Guard -->
@@ -60,22 +60,22 @@
             <div class="esafe-kpi-num">{{ contract_worker_total|default:0 }}</div>
         </a>
 
-        <a href="{% url 'card_list' card_group='contract-worker' %}?card_type=PERMANENT" class="esafe-kpi kpi-green">
+        <a href="{% url 'card_list' card_group='contract-worker' %}?card_type=LIMITED" class="esafe-kpi kpi-green">
             <div class="esafe-kpi-meta">
                 <span class="esafe-kpi-icon">🪪</span>
-                <div class="esafe-kpi-title">Permanent</div>
+                <div class="esafe-kpi-title">Limited</div>
                 <div class="esafe-kpi-sub">Cards</div>
             </div>
-            <div class="esafe-kpi-num">{{ contract_worker_permanent|default:0 }}</div>
+            <div class="esafe-kpi-num">{{ contract_worker_limited|default:0 }}</div>
         </a>
 
-        <a href="{% url 'card_list' card_group='contract-worker' %}?card_type=TEMPORARY" class="esafe-kpi kpi-cyan">
+        <a href="{% url 'card_list' card_group='contract-worker' %}?card_type=PERMANENT" class="esafe-kpi kpi-cyan">
             <div class="esafe-kpi-meta">
                 <span class="esafe-kpi-icon">⏱</span>
-                <div class="esafe-kpi-title">Temporary</div>
+                <div class="esafe-kpi-title">Permanent</div>
                 <div class="esafe-kpi-sub">Contract Worker Cards</div>
             </div>
-            <div class="esafe-kpi-num">{{ contract_worker_temp|default:0 }}</div>
+            <div class="esafe-kpi-num">{{ contract_worker_permanent|default:0 }}</div>
         </a>
 
         <!-- Row 3: Blacklist & Renewals -->
@@ -107,6 +107,240 @@
         </a>
     </div>
 
+    <!-- LATEST 5 GATE PASS APPLICATIONS (ALL STATUS) -->
+    <article class="content admin-section-card" id="latest-applications">
+        <div class="admin-section-heading">
+            <div>
+                <h2>LATEST 5 GATE PASS APPLICATIONS</h2>
+                <p>Most recent pass applications across every status — Draft, Pending, Returned, Approved and Rejected.</p>
+            </div>
+            <a href="{% url 'admin_application_list' %}" class="admin-view-link">View All Applications →</a>
+        </div>
+        <div class="admin-table-wrap">
+            <table class="admin-data-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Application</th>
+                        <th>Submitted</th>
+                        <th>Worker</th>
+                        <th>Aadhaar</th>
+                        <th>Type</th>
+                        <th>Party / Vendor</th>
+                        <th>Pass Type</th>
+                        <th>Valid From</th>
+                        <th>Valid Until</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for application in recent_applications %}
+                    {% with issued_pass=application.effective_pass %}
+                    <tr>
+                        <td>#{{ forloop.counter }}</td>
+                        <td class="admin-code">
+                            <a href="{% url 'admin_application_detail' application.pk %}" class="admin-view-link">#{{ application.pk }}</a>
+                        </td>
+                        <td>{{ application.created_at|date:"d-m-Y" }}</td>
+                        <td>
+                            <a href="{% url 'admin_worker_detail' application.worker.pk %}" class="admin-view-link">
+                                {{ application.worker.full_name|upper }}
+                            </a>
+                            <small style="display:block;color:#64748b;">{{ application.worker.worker_code }}</small>
+                        </td>
+                        <td>XXXX-XXXX-{{ application.worker.aadhaar_last4|default:"----" }}</td>
+                        <td><span class="esafe-type-badge">{{ application.worker.get_worker_type_display }}</span></td>
+                        <td>
+                            {% if application.assignment.party %}
+                                {{ application.assignment.party.name }}
+                            {% elif application.worker.vendor %}
+                                {{ application.worker.vendor.company_name }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>{{ application.get_pass_type_display }}</td>
+                        <td>
+                            {% if issued_pass %}
+                                <span class="esafe-date-badge">{{ issued_pass.valid_from|date:"d-m-Y" }}</span>
+                            {% elif application.requested_start_date %}
+                                <span class="esafe-date-badge">{{ application.requested_start_date|date:"d-m-Y" }}</span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if issued_pass %}
+                                <span class="esafe-date-badge">{{ issued_pass.valid_until|date:"d-m-Y" }}</span>
+                            {% elif application.requested_end_date %}
+                                <span class="esafe-date-badge">{{ application.requested_end_date|date:"d-m-Y" }}</span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if application.status == 'APPROVED' %}
+                                <span class="admin-status status-active">Approved</span>
+                            {% elif application.status == 'PENDING' %}
+                                <span class="admin-status status-pending">Pending Approval</span>
+                            {% elif application.status == 'RETURNED' %}
+                                <span class="admin-status status-returned">Returned for Correction</span>
+                            {% elif application.status == 'REJECTED' %}
+                                <span class="admin-status status-rejected">Rejected</span>
+                            {% else %}
+                                <span class="admin-status status-draft">{{ application.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'admin_application_detail' application.pk %}" class="admin-view-link">View / Edit</a>
+                            {% if application.status == 'APPROVED' and issued_pass %}
+                                <a href="{% url 'gate_pass_pdf' issued_pass.pk %}?mode=view"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="admin-view-link"
+                                   style="display:block;margin-top:4px;">View Pass</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% empty %}
+                    <tr><td colspan="12" class="admin-empty">No pass applications found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <!-- EXPIRED / EXPIRING CARD VALIDITY -->
+    <article class="content admin-section-card" id="expired-cards">
+        <div class="admin-section-heading">
+            <div>
+                <h2>EXPIRED / EXPIRING CARD VALIDITY</h2>
+                <p>
+                    Cards whose validity date has expired or will expire within 7 days.
+                    Click a card / pass number to open that particular pass and edit or renew validity.
+                </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <span class="esafe-status-expired">EXPIRED: {{ expired_card_count|default:0 }}</span>
+                <span class="esafe-status-expiring">EXPIRING SOON: {{ expiring_card_count|default:0 }}</span>
+            </div>
+        </div>
+
+        <h3 class="due-subhead">Expired Cards (Validity Exceeded)</h3>
+        <div class="admin-table-wrap" style="margin-bottom:16px;">
+            <table class="admin-data-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Card / Pass No</th>
+                        <th>Aadhaar</th>
+                        <th>Worker</th>
+                        <th>Type</th>
+                        <th>Party / TT</th>
+                        <th>Card Type</th>
+                        <th>Valid Up To</th>
+                        <th>Officer</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in expired_cards %}
+                    <tr>
+                        <td><span class="esafe-status-expired">EXPIRED</span></td>
+                        <td class="admin-code">
+                            {% if a.latest_application_id %}
+                                <a href="{% url 'admin_application_detail' a.latest_application_id %}" class="admin-view-link">
+                                    {{ a.latest_pass_number|default:a.order_number|default:a.worker.worker_code }}
+                                </a>
+                            {% else %}
+                                <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
+                                    {{ a.order_number|default:a.worker.worker_code }}
+                                </a>
+                            {% endif %}
+                        </td>
+                        <td>XXXX-XXXX-{{ a.worker.aadhaar_last4|default:"----" }}</td>
+                        <td>
+                            <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
+                                {{ a.worker.full_name|upper }}
+                            </a>
+                        </td>
+                        <td>{{ a.worker.get_worker_type_display }}</td>
+                        <td>{{ a.party.name|default:a.party_name|default:"—" }}{% if a.truck %} · {{ a.truck.tt_number }}{% endif %}</td>
+                        <td><span class="esafe-type-badge">{{ a.get_card_type_display }}</span></td>
+                        <td><span class="esafe-date-badge esafe-date-expired">{{ a.valid_until|date:"d-m-Y" }}</span></td>
+                        <td>{% if a.officer_in_charge %}{{ a.officer_in_charge.employee_id }} · {{ a.officer_in_charge.user.full_name }}{% else %}—{% endif %}</td>
+                        <td>
+                            {% if a.latest_application_id %}
+                                <a href="{% url 'admin_application_detail' a.latest_application_id %}" class="admin-view-link">Edit / Renew →</a>
+                            {% else %}
+                                <a href="{% url 'admin_worker_create' %}?worker={{ a.worker.pk }}" class="admin-view-link">Edit Worker →</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" class="admin-empty">No expired cards.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 class="due-subhead">Expiring Soon (Within 7 Days)</h3>
+        <div class="admin-table-wrap">
+            <table class="admin-data-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Card / Pass No</th>
+                        <th>Aadhaar</th>
+                        <th>Worker</th>
+                        <th>Type</th>
+                        <th>Party / TT</th>
+                        <th>Card Type</th>
+                        <th>Valid Up To</th>
+                        <th>Officer</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in expiring_cards %}
+                    <tr>
+                        <td><span class="esafe-status-expiring">EXPIRING SOON</span></td>
+                        <td class="admin-code">
+                            {% if a.latest_application_id %}
+                                <a href="{% url 'admin_application_detail' a.latest_application_id %}" class="admin-view-link">
+                                    {{ a.latest_pass_number|default:a.order_number|default:a.worker.worker_code }}
+                                </a>
+                            {% else %}
+                                <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
+                                    {{ a.order_number|default:a.worker.worker_code }}
+                                </a>
+                            {% endif %}
+                        </td>
+                        <td>XXXX-XXXX-{{ a.worker.aadhaar_last4|default:"----" }}</td>
+                        <td>
+                            <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
+                                {{ a.worker.full_name|upper }}
+                            </a>
+                        </td>
+                        <td>{{ a.worker.get_worker_type_display }}</td>
+                        <td>{{ a.party.name|default:a.party_name|default:"—" }}{% if a.truck %} · {{ a.truck.tt_number }}{% endif %}</td>
+                        <td><span class="esafe-type-badge">{{ a.get_card_type_display }}</span></td>
+                        <td><span class="esafe-date-badge">{{ a.valid_until|date:"d-m-Y" }}</span></td>
+                        <td>{% if a.officer_in_charge %}{{ a.officer_in_charge.employee_id }} · {{ a.officer_in_charge.user.full_name }}{% else %}—{% endif %}</td>
+                        <td>
+                            {% if a.latest_application_id %}
+                                <a href="{% url 'admin_application_detail' a.latest_application_id %}" class="admin-view-link">Edit / Renew →</a>
+                            {% else %}
+                                <a href="{% url 'admin_worker_create' %}?worker={{ a.worker.pk }}" class="admin-view-link">Edit Worker →</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" class="admin-empty">No cards expiring in the next 7 days.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
     <!-- TABLE 1: ISSUED IN LAST 7 DAYS — DRIVER / HELPER -->
     <article class="content admin-section-card">
         <div class="admin-section-heading">
@@ -136,7 +370,9 @@
                         <tr>
                             <td>#{{ forloop.counter }}</td>
                             <td>{{ gp.issued_at|date:"d-m-Y" }}</td>
-                            <td class="admin-code">{{ gp.pass_number }}</td>
+                            <td class="admin-code">
+                                <a href="{% url 'admin_application_detail' gp.application.pk %}" class="admin-view-link">{{ gp.pass_number }}</a>
+                            </td>
                             <td>XXXX-XXXX-{{ gp.application.worker.aadhaar_last4|default:"----" }}</td>
                             <td>
                                 <a href="{% url 'admin_worker_detail' gp.application.worker.pk %}" class="admin-view-link">
@@ -153,7 +389,13 @@
                         <tr>
                             <td>#{{ forloop.counter }}</td>
                             <td>{{ a.created_at|date:"d-m-Y" }}</td>
-                            <td class="admin-code">{{ a.worker.worker_code }}</td>
+                            <td class="admin-code">
+                                {% if a.latest_application_id %}
+                                    <a href="{% url 'admin_application_detail' a.latest_application_id %}" class="admin-view-link">{{ a.worker.worker_code }}</a>
+                                {% else %}
+                                    <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">{{ a.worker.worker_code }}</a>
+                                {% endif %}
+                            </td>
                             <td>XXXX-XXXX-{{ a.worker.aadhaar_last4|default:"----" }}</td>
                             <td>
                                 <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
@@ -202,7 +444,9 @@
                         <tr>
                             <td>#{{ forloop.counter }}</td>
                             <td>{{ gp.issued_at|date:"d-m-Y" }}</td>
-                            <td class="admin-code">{{ gp.pass_number }}</td>
+                            <td class="admin-code">
+                                <a href="{% url 'admin_application_detail' gp.application.pk %}" class="admin-view-link">{{ gp.pass_number }}</a>
+                            </td>
                             <td>XXXX-XXXX-{{ gp.application.worker.aadhaar_last4|default:"----" }}</td>
                             <td>
                                 <a href="{% url 'admin_worker_detail' gp.application.worker.pk %}" class="admin-view-link">
@@ -219,7 +463,13 @@
                         <tr>
                             <td>#{{ forloop.counter }}</td>
                             <td>{{ a.created_at|date:"d-m-Y" }}</td>
-                            <td class="admin-code">{{ a.worker.worker_code }}</td>
+                            <td class="admin-code">
+                                {% if a.latest_application_id %}
+                                    <a href="{% url 'admin_application_detail' a.latest_application_id %}" class="admin-view-link">{{ a.worker.worker_code }}</a>
+                                {% else %}
+                                    <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">{{ a.worker.worker_code }}</a>
+                                {% endif %}
+                            </td>
                             <td>XXXX-XXXX-{{ a.worker.aadhaar_last4|default:"----" }}</td>
                             <td>
                                 <a href="{% url 'admin_worker_detail' a.worker.pk %}" class="admin-view-link">
@@ -366,6 +616,28 @@
     font-size: 11px;
     font-weight: 700;
 }
+.esafe-date-badge.esafe-date-expired { background: #dc2626; }
+.esafe-status-expired,
+.esafe-status-expiring {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+}
+.esafe-status-expired { background: #dc2626; }
+.esafe-status-expiring { background: #d97706; }
+.due-subhead {
+    margin: 4px 0 8px;
+    color: #10477e;
+    font-size: 12.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+}
 .esafe-type-badge {
     display: inline-block;
     background: #0ea5e9;
@@ -425,6 +697,8 @@
 .status-active { background: #e8f7ef; color: #15966a; }
 .status-pending { background: #fff5e8; color: #d97706; }
 .status-rejected { background: #fff0ef; color: #dc5555; }
+.status-returned { background: #fef3c7; color: #b45309; }
+.status-draft { background: #e2e8f0; color: #475569; }
 
 @media (max-width: 980px) {
     .esafe-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

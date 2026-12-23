@@ -6,10 +6,13 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
+from django.utils import timezone
 
 from ..decorators import role_required
 from ..models import (
     BlacklistRecord,
+    EmployeeProfile,
+    GatePassApplication,
     Party,
     SuspensionRecord,
     TTMaster,
@@ -37,11 +40,13 @@ ADMIN_REPORT_TABS = [
     ("driver_helper_ledger", "Driver / Helper Ledger"),
     ("contract_guard_ledger", "Contract Worker / Guard Ledger"),
     ("contract_training", "Contract Worker Training Report"),
+    ("officer_assigned_report", "Officer Assigned Report"),
     ("blacklist_report", "Blacklist Report"),
     ("suspension_report", "Suspension Report"),
 ]
 
 EMPLOYEE_REPORT_TABS = [
+    ("officer_assigned_report", "Officer Assigned Report"),
     ("driver_helper_ledger", "Driver / Helper Ledger"),
     ("contract_guard_ledger", "Contract Worker / Guard Ledger"),
     ("contract_training", "Contract Worker Training Report"),
@@ -72,7 +77,14 @@ def _parse_date(raw):
         return None
 
 
-def _build_report(report_type, from_date, to_date, ledger_mode="TEMPORARY", user=None):
+def _build_report(
+    report_type,
+    from_date,
+    to_date,
+    ledger_mode="LIMITED",
+    user=None,
+    officer_id=None,
+):
     is_admin = _is_admin_user(user) if user else True
     title = "Driver / Helper Ledger"
     columns = []
@@ -105,7 +117,7 @@ def _build_report(report_type, from_date, to_date, ledger_mode="TEMPORARY", user
                 p.email or "—",
                 p.address or "—",
                 p.get_party_type_display(),
-                p.get_category_type_display(),
+                p.category_entity.name if p.category_entity_id else p.get_category_type_display(),
                 "Active" if p.is_active else "Inactive",
             ])
 
@@ -141,6 +153,134 @@ def _build_report(report_type, from_date, to_date, ledger_mode="TEMPORARY", user
                 t.green_card_status or "—",
                 t.valid_until.strftime("%d-%m-%Y") if t.valid_until else "—",
             ])
+
+    elif report_type == "officer_assigned_report":
+        officer = None
+        if is_admin:
+            if officer_id:
+                officer = (
+                    EmployeeProfile.objects.filter(pk=officer_id)
+                    .select_related("user")
+                    .first()
+                )
+        else:
+            officer = (
+                EmployeeProfile.objects.filter(user=user)
+                .select_related("user")
+                .first()
+            )
+        if officer:
+            officer_name = officer.user.full_name or officer.employee_id
+            title = (
+                f"Officer Assigned Report — {officer.employee_id} · {officer_name}"
+            )
+        else:
+            title = "Officer Assigned Report"
+        columns = [
+            "Application ID",
+            "Officer",
+            "Worker Code",
+            "Worker Name",
+            "Worker Type",
+            "Party / TT",
+            "Tender / Order No",
+            "Card Type",
+            "Pass Type",
+            "Valid From",
+            "Valid Until",
+            "Days Exceeded / Left",
+            "Status",
+            "Submitted On",
+        ]
+        if officer or is_admin:
+            qs = GatePassApplication.objects.select_related(
+                "worker",
+                "assignment__party",
+                "assignment__truck",
+                "assignment__officer_in_charge__user",
+                "assigned_officer__user",
+                "issued_pass",
+                "renewed_pass",
+            )
+            if officer:
+                qs = qs.filter(
+                    Q(assigned_officer=officer)
+                    | Q(assignment__officer_in_charge=officer)
+                ).distinct()
+            else:
+                qs = qs.filter(
+                    Q(assigned_officer__isnull=False)
+                    | Q(assignment__officer_in_charge__isnull=False)
+                ).distinct()
+            if from_date:
+                qs = qs.filter(created_at__date__gte=from_date)
+            if to_date:
+                qs = qs.filter(created_at__date__lte=to_date)
+            today = timezone.localdate()
+            for app in qs.order_by("-created_at", "-pk"):
+                assignment = app.assignment
+                issued_pass = app.effective_pass
+                valid_from = (
+                    (assignment.valid_from if assignment else None)
+                    or (issued_pass.valid_from if issued_pass else None)
+                    or app.requested_start_date
+                )
+                valid_until = (
+                    (assignment.valid_until if assignment else None)
+                    or (issued_pass.valid_until if issued_pass else None)
+                    or app.requested_end_date
+                )
+                if valid_until:
+                    delta = (valid_until - today).days
+                    if delta < 0:
+                        days_text = f"Exceeded {abs(delta)} day(s)"
+                    elif delta == 0:
+                        days_text = "Expires today"
+                    else:
+                        days_text = f"{delta} day(s) left"
+                else:
+                    days_text = "—"
+                assigned_officer = app.assigned_officer or (
+                    assignment.officer_in_charge if assignment else None
+                )
+                officer_label = (
+                    f"{assigned_officer.employee_id} - "
+                    f"{assigned_officer.user.full_name}"
+                    if assigned_officer
+                    else "—"
+                )
+                party_text = "—"
+                if assignment:
+                    if assignment.party:
+                        party_text = assignment.party.name
+                    elif assignment.party_name:
+                        party_text = assignment.party_name
+                    if assignment.truck:
+                        party_text = f"{party_text} · {assignment.truck.tt_number}"
+                rows.append(
+                    [
+                        f"#{app.pk}",
+                        officer_label,
+                        app.worker.worker_code,
+                        app.worker.full_name,
+                        app.worker.get_worker_type_display(),
+                        party_text,
+                        assignment.order_number
+                        if assignment and assignment.order_number
+                        else "—",
+                        assignment.get_card_type_display()
+                        if assignment
+                        else "—",
+                        app.get_pass_type_display(),
+                        valid_from.strftime("%d-%m-%Y") if valid_from else "—",
+                        valid_until.strftime("%d-%m-%Y") if valid_until else "—",
+                        days_text,
+                        app.get_status_display(),
+                        app.created_at.strftime("%d-%m-%Y")
+                        if app.created_at
+                        else "—",
+                    ]
+                )
 
     elif report_type in ("driver_helper_ledger", "contract_guard_ledger", "contract_training"):
         is_dh = report_type == "driver_helper_ledger"
@@ -189,9 +329,9 @@ def _build_report(report_type, from_date, to_date, ledger_mode="TEMPORARY", user
 
             raw_card = (a.card_type if a else "") or (app.pass_type if app else "")
             if report_type in ("driver_helper_ledger", "contract_guard_ledger") and ledger_mode:
-                if ledger_mode == "TEMPORARY" and raw_card and raw_card != "TEMPORARY":
+                if ledger_mode == "LIMITED" and raw_card and raw_card not in ("LIMITED", "TEMPORARY", "REGULAR"):
                     continue
-                if ledger_mode == "LIMITED" and raw_card and raw_card not in ("LIMITED", "PERMANENT", "REGULAR"):
+                if ledger_mode == "PERMANENT" and raw_card and raw_card not in ("PERMANENT", "REGULAR"):
                     continue
 
             v_from = (
@@ -289,16 +429,26 @@ def operations_reports(request):
 
     from_str = request.GET.get("from_date", "").strip()
     to_str = request.GET.get("to_date", "").strip()
-    ledger_mode = request.GET.get("ledger_mode", "TEMPORARY").strip().upper()
-    if ledger_mode not in ("TEMPORARY", "LIMITED"):
-        ledger_mode = "TEMPORARY"
+    officer_id = request.GET.get("officer", "").strip()
+    if not is_admin:
+        officer_id = ""
+    ledger_mode = request.GET.get("ledger_mode", "LIMITED").strip().upper()
+    if ledger_mode not in ("LIMITED", "PERMANENT"):
+        ledger_mode = "LIMITED"
 
     generated = request.GET.get("generate") == "1" or request.GET.get("export") == "csv"
     from_date = _parse_date(from_str)
     to_date = _parse_date(to_str)
 
     report_title, columns, rows = (
-        _build_report(report_type, from_date, to_date, ledger_mode=ledger_mode, user=request.user)
+        _build_report(
+            report_type,
+            from_date,
+            to_date,
+            ledger_mode=ledger_mode,
+            user=request.user,
+            officer_id=officer_id,
+        )
         if generated
         else (dict(active_tabs)[report_type], [], [])
     )
@@ -313,15 +463,34 @@ def operations_reports(request):
         return response
 
     worker_pool = Worker.objects.all() if is_admin else _officer_workers_qs(request.user)
+    assigned_pool = GatePassApplication.objects.all() if is_admin else GatePassApplication.objects.filter(
+        Q(assigned_officer__user=request.user)
+        | Q(assignment__officer_in_charge__user=request.user)
+    ).distinct()
     counts = {
         "party_master": Party.objects.count(),
         "tt_master": TTMaster.objects.count(),
         "driver_helper_ledger": worker_pool.filter(worker_type__in=DRIVER_HELPER_TYPES).count(),
         "contract_guard_ledger": worker_pool.filter(worker_type__in=CONTRACT_GUARD_TYPES).count(),
         "contract_training": worker_pool.filter(worker_type__in=CONTRACT_GUARD_TYPES).count(),
+        "officer_assigned_report": assigned_pool.filter(
+            Q(assigned_officer__isnull=False)
+            | Q(assignment__officer_in_charge__isnull=False)
+        ).distinct().count(),
         "blacklist_report": BlacklistRecord.objects.filter(is_active=True).count(),
         "suspension_report": SuspensionRecord.objects.filter(is_active=True).count(),
     }
+    officers = (
+        EmployeeProfile.objects.filter(
+            is_active=True,
+            user__is_active=True,
+            user__role=User.Roles.EMPLOYEE,
+        )
+        .select_related("user")
+        .order_by("employee_id")
+        if is_admin
+        else EmployeeProfile.objects.none()
+    )
 
     return render(
         request,
@@ -332,6 +501,8 @@ def operations_reports(request):
             "report_title": report_title,
             "from_date": from_str,
             "to_date": to_str,
+            "officer_id": officer_id,
+            "officers": officers,
             "ledger_mode": ledger_mode,
             "generated": generated,
             "columns": columns,

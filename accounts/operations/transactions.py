@@ -4,9 +4,10 @@ from datetime import date, timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -28,6 +29,9 @@ from ..models import (
     WorkerAssignment,
     WorkerDocument,
     WorkerDrivingLicence,
+    WorkerMedicalRecord,
+    WorkerTraining,
+    WorkerVerification,
 )
 from .dashboard import CONTRACT_WORKER_TYPES, DRIVER_HELPER_TYPES
 from .services.aadhaar import lookup_digest, normalize_token
@@ -39,6 +43,16 @@ def _vendor(request):
     return get_object_or_404(
         VendorProfile, user=request.user, status=VendorProfile.Status.ACTIVE
     )
+
+
+def _parse_optional_date(value):
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 def _restricted_worker_ids():
@@ -76,10 +90,21 @@ def card_list(request, card_group):
         eyebrow = "TRANSACTIONS / CARD / CONTRACT WORKER & GUARD"
 
     restricted_ids = _restricted_worker_ids()
+    today = timezone.localdate()
+    horizon = today + timedelta(days=7)
+    latest_assignment = WorkerAssignment.objects.filter(
+        worker=OuterRef("pk")
+    ).order_by("-created_at", "-pk")
     qs = (
         Worker.objects.select_related("vendor", "vendor__user")
         .filter(worker_type__in=types)
         .exclude(pk__in=restricted_ids)
+        .annotate(
+            latest_valid_from=Subquery(latest_assignment.values("valid_from")[:1]),
+            latest_valid_until=Subquery(latest_assignment.values("valid_until")[:1]),
+            latest_card_type=Subquery(latest_assignment.values("card_type")[:1]),
+            latest_assignment_status=Subquery(latest_assignment.values("status")[:1]),
+        )
         .prefetch_related(
             "assignments__party",
             "assignments__truck",
@@ -94,6 +119,9 @@ def card_list(request, card_group):
 
     q = request.GET.get("q", "").strip()
     card_type = request.GET.get("card_type", "").strip()
+    validity = request.GET.get("validity", "").strip()
+    if validity not in ("expired", "expiring"):
+        validity = ""
     renew_only = request.GET.get("renew", "").strip() == "1"
 
     if q:
@@ -106,22 +134,57 @@ def card_list(request, card_group):
         ).distinct()
 
     if card_type:
-        qs = qs.filter(
-            assignments__card_type=card_type,
-            assignments__status=WorkerAssignment.Status.ACTIVE,
-        ).distinct()
+        qs = qs.filter(latest_card_type=card_type)
 
     if renew_only:
-        horizon = timezone.localdate() + timedelta(days=7)
         qs = qs.filter(
             Q(
-                assignments__status=WorkerAssignment.Status.ACTIVE,
-                assignments__valid_until__isnull=False,
-                assignments__valid_until__lte=horizon,
+                latest_assignment_status=WorkerAssignment.Status.ACTIVE,
+                latest_valid_until__isnull=False,
+                latest_valid_until__lte=horizon,
             )
             | Q(
                 pass_applications__issued_pass__is_active=True,
                 pass_applications__issued_pass__valid_until__lte=horizon,
+            )
+            | Q(
+                pass_applications__renewed_pass__is_active=True,
+                pass_applications__renewed_pass__valid_until__lte=horizon,
+            )
+        ).distinct()
+
+    if validity == "expired":
+        qs = qs.filter(
+            Q(
+                latest_assignment_status=WorkerAssignment.Status.ACTIVE,
+                latest_valid_until__isnull=False,
+                latest_valid_until__lt=today,
+            )
+            | Q(
+                pass_applications__issued_pass__is_active=True,
+                pass_applications__issued_pass__valid_until__lt=today,
+            )
+            | Q(
+                pass_applications__renewed_pass__is_active=True,
+                pass_applications__renewed_pass__valid_until__lt=today,
+            )
+        ).distinct()
+    elif validity == "expiring":
+        qs = qs.filter(
+            Q(
+                latest_assignment_status=WorkerAssignment.Status.ACTIVE,
+                latest_valid_until__gte=today,
+                latest_valid_until__lte=horizon,
+            )
+            | Q(
+                pass_applications__issued_pass__is_active=True,
+                pass_applications__issued_pass__valid_until__gte=today,
+                pass_applications__issued_pass__valid_until__lte=horizon,
+            )
+            | Q(
+                pass_applications__renewed_pass__is_active=True,
+                pass_applications__renewed_pass__valid_until__gte=today,
+                pass_applications__renewed_pass__valid_until__lte=horizon,
             )
         ).distinct()
 
@@ -135,8 +198,15 @@ def card_list(request, card_group):
             "eyebrow": eyebrow,
             "q": q,
             "selected_card_type": card_type,
+            "selected_validity": validity,
+            "validity_choices": [
+                ("expired", "Expired Cards"),
+                ("expiring", "Expiring Soon (7 Days)"),
+            ],
             "renew_only": renew_only,
             "card_types": WorkerAssignment.CardTypes.choices,
+            "today": today,
+            "expiring_horizon": horizon,
         },
     )
 
@@ -145,7 +215,7 @@ def card_list(request, card_group):
 @require_POST
 @role_required(User.Roles.ADMIN)
 def renew_card(request, assignment_id):
-    """Extend Temporary (by days) or Permanent/Limited (by months) card validity."""
+    """Extend Limited or Permanent card validity (by months)."""
     assignment = get_object_or_404(
         WorkerAssignment.objects.select_related("worker", "party"), pk=assignment_id
     )
@@ -177,12 +247,8 @@ def renew_card(request, assignment_id):
         if assignment.valid_until and assignment.valid_until >= today
         else today
     )
-    if assignment.card_type == WorkerAssignment.CardTypes.TEMPORARY:
-        new_until = base_date + timedelta(days=duration)
-        unit_label = f"{duration} day(s)"
-    else:
-        new_until = base_date + timedelta(days=duration * 30)
-        unit_label = f"{duration} month(s)"
+    new_until = base_date + timedelta(days=duration * 30)
+    unit_label = f"{duration} month(s)"
 
     assignment.valid_until = new_until
     assignment.status = WorkerAssignment.Status.ACTIVE
@@ -290,6 +356,7 @@ def admin_aadhaar_lookup(request):
         "party", "truck", "officer_in_charge"
     ).first()
     latest_licence = worker.driving_licences.first()
+    latest_medical = worker.medical_records.first()
     latest_pass = GatePass.latest_for_worker(worker)
     current_application = latest_pass.current_application if latest_pass else None
 
@@ -331,6 +398,20 @@ def admin_aadhaar_lookup(request):
                 "dl_number": latest_licence.licence_number if latest_licence else "",
                 "issuing_rto": latest_licence.issuing_rto if latest_licence else "",
                 "dl_valid_until": latest_licence.valid_until.isoformat() if latest_licence and latest_licence.valid_until else "",
+                "hiv_test_status": (
+                    "YES"
+                    if latest_medical and latest_medical.hiv_test_status == WorkerMedicalRecord.TestStatus.COMPLETED
+                    else (
+                        "NO"
+                        if latest_medical and latest_medical.hiv_test_status == WorkerMedicalRecord.TestStatus.NOT_REQUIRED
+                        else ""
+                    )
+                ),
+                "hiv_test_date": (
+                    latest_medical.hiv_test_date.isoformat()
+                    if latest_medical and latest_medical.hiv_test_date
+                    else ""
+                ),
             },
             "latest_pass": (
                 {
@@ -410,17 +491,18 @@ def admin_worker_list(request):
 
 @login_required
 @role_required(User.Roles.ADMIN, User.Roles.VENDOR)
-def admin_worker_create(request):
+def admin_worker_create(request, worker_id=None):
     """Unified Aadhaar-first worker registration + Party/TT/DL assignment + Gate Pass submission for Admin & Vendor."""
     is_vendor_user = (
         request.user.role == User.Roles.VENDOR and not request.user.is_superuser
     )
     current_vendor = _vendor(request) if is_vendor_user else None
+    route_worker_id = worker_id
 
     aadhaar = (
         request.POST.get("aadhaar_number") or request.GET.get("aadhaar") or ""
     ).strip()
-    worker_id = request.GET.get("worker") or request.POST.get("worker_id")
+    worker_id = worker_id or request.GET.get("worker") or request.POST.get("worker_id")
     card_group = (
         request.GET.get("group") or request.POST.get("card_group") or ""
     ).strip()
@@ -431,6 +513,45 @@ def admin_worker_create(request):
             instance = get_object_or_404(Worker, pk=worker_id, vendor=current_vendor)
         else:
             instance = get_object_or_404(Worker, pk=worker_id)
+
+    existing_assignment = None
+    latest_medical = None
+    latest_licence = None
+    latest_verification = None
+    latest_oisd_training = None
+    latest_application = None
+    if instance:
+        existing_assignment = (
+            instance.assignments.select_related(
+                "party", "truck", "officer_in_charge__user"
+            )
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        latest_medical = instance.medical_records.order_by("-created_at", "-pk").first()
+        latest_licence = instance.driving_licences.order_by("-created_at", "-pk").first()
+        latest_verification = (
+            instance.verifications.order_by("-created_at", "-pk").first()
+        )
+        latest_oisd_training = (
+            instance.trainings.filter(
+                training_type=WorkerTraining.TrainingTypes.OISD
+            )
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        latest_application = (
+            instance.pass_applications.select_related(
+                "assigned_officer__user", "issued_pass", "renewed_pass"
+            )
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+    is_admin_edit = bool(instance and not is_vendor_user)
+    is_vendor_edit = bool(
+        instance and is_vendor_user and route_worker_id is not None
+    )
+    is_edit = is_admin_edit or is_vendor_edit
 
     form = WorkerForm(
         request.POST or None, request.FILES or None, instance=instance
@@ -448,11 +569,19 @@ def admin_worker_create(request):
     )
     vendor_default_party = None
     if is_vendor_user:
-        parties = parties.filter(
+        allowed_party_filter = (
             Q(vendor=current_vendor) | Q(authorised_vendors=current_vendor)
-        ).distinct()
+        )
+        if existing_assignment and existing_assignment.party_id:
+            allowed_party_filter |= Q(pk=existing_assignment.party_id)
+        parties = parties.filter(allowed_party_filter).distinct()
         vendor_default_party = (
-            Party.objects.filter(vendor=current_vendor, is_active=True)
+            (
+                parties.filter(pk=existing_assignment.party_id).first()
+                if existing_assignment and existing_assignment.party_id
+                else None
+            )
+            or Party.objects.filter(vendor=current_vendor, is_active=True)
             .order_by("id")
             .first()
             or parties.first()
@@ -468,11 +597,142 @@ def admin_worker_create(request):
         is_active=True, category=EntityMaster.Categories.OTHER
     )
 
-    redirect_back = "vendor_worker_apply_pass" if is_vendor_user else "admin_worker_create"
+    selected_party = None
+    if is_vendor_user:
+        posted_party = request.POST.get("party") if request.method == "POST" else ""
+        if posted_party:
+            selected_party = parties.filter(pk=posted_party).first()
+        if not selected_party and existing_assignment and existing_assignment.party_id:
+            selected_party = parties.filter(pk=existing_assignment.party_id).first()
+        selected_party = selected_party or vendor_default_party
+    elif request.method == "POST" and request.POST.get("party"):
+        selected_party = parties.filter(pk=request.POST.get("party")).first()
+    elif existing_assignment and existing_assignment.party_id:
+        selected_party = parties.filter(pk=existing_assignment.party_id).first()
+    selected_party_id = selected_party.pk if selected_party else ""
+    selected_truck_id = None
+    if request.method == "POST" and request.POST.get("truck"):
+        try:
+            selected_truck_id = int(request.POST.get("truck"))
+        except (TypeError, ValueError):
+            selected_truck_id = None
+    elif existing_assignment and existing_assignment.truck_id:
+        selected_truck_id = existing_assignment.truck_id
+    initial_trucks = (
+        TTMaster.objects.filter(party=selected_party, is_active=True).order_by("tt_number")
+        if selected_party
+        else TTMaster.objects.none()
+    )
 
-    if request.method == "POST" and form.is_valid():
+    today = timezone.localdate()
+    renew_enabled = request.method == "POST" and request.POST.get("renew_pass") == "1"
+    renew_default_start = (
+        max(today, latest_application.requested_end_date + timedelta(days=1))
+        if latest_application and latest_application.requested_end_date
+        else today
+    )
+    renew_default_end = renew_default_start + timedelta(days=29)
+    renew_default_officer_id = (
+        latest_application.assigned_officer_id
+        if latest_application and latest_application.assigned_officer_id
+        else (
+            existing_assignment.officer_in_charge_id
+            if existing_assignment and existing_assignment.officer_in_charge_id
+            else ""
+        )
+    )
+    renew_default_pass_type = (
+        latest_application.pass_type
+        if latest_application and latest_application.pass_type
+        else GatePassApplication.PassTypes.TEMPORARY
+    )
+    renew_default_purpose = (
+        latest_application.purpose
+        if latest_application and latest_application.purpose
+        else (
+            f"Pass renewal for {instance.full_name} ({instance.worker_code})"
+            if instance
+            else ""
+        )
+    )
+    renew_errors = []
+    renew_officer = None
+    renew_start = None
+    renew_end = None
+    renew_pass_type = (
+        (request.POST.get("renew_pass_type") or "").strip()
+        if request.method == "POST"
+        else ""
+    ) or renew_default_pass_type
+    renew_purpose = (
+        ((request.POST.get("renew_purpose") or "").strip() if request.method == "POST" else "")
+        or renew_default_purpose
+    )
+    if renew_enabled:
+        renew_officer_id = request.POST.get("renew_officer") or renew_default_officer_id
+        renew_officer = (
+            EmployeeProfile.objects.filter(
+                pk=renew_officer_id,
+                is_active=True,
+                user__is_active=True,
+                user__role=User.Roles.EMPLOYEE,
+            )
+            .select_related("user")
+            .first()
+            if renew_officer_id
+            else None
+        )
+        if not renew_officer:
+            renew_errors.append("Select an assigned officer to approve the pass renewal.")
+        if renew_pass_type not in dict(GatePassApplication.PassTypes.choices):
+            renew_pass_type = GatePassApplication.PassTypes.TEMPORARY
+        try:
+            renew_start = date.fromisoformat(
+                request.POST.get("renew_start_date") or renew_default_start.isoformat()
+            )
+            renew_end = date.fromisoformat(
+                request.POST.get("renew_end_date") or renew_default_end.isoformat()
+            )
+            if renew_start < today:
+                renew_errors.append("Renewal start date cannot be in the past.")
+            if renew_end < renew_start:
+                renew_errors.append("Renewal end date cannot be before start date.")
+            if (renew_end - renew_start).days + 1 > 30:
+                renew_errors.append(
+                    "Maximum gate pass validity is 1 month (30 days) per application."
+                )
+        except ValueError:
+            renew_errors.append("Enter valid renewal start and end dates.")
+
+    if is_vendor_user:
+        redirect_back = (
+            reverse("vendor_worker_edit", args=[instance.pk])
+            if is_vendor_edit and instance
+            else reverse("vendor_worker_apply_pass")
+        )
+    else:
+        redirect_back = (
+            f"{reverse('admin_worker_create')}?worker={instance.pk}"
+            if is_admin_edit and instance
+            else reverse("admin_worker_create")
+        )
+
+    if request.method == "POST" and form.is_valid() and renew_errors:
+        for err in renew_errors:
+            messages.error(request, err)
+    elif request.method == "POST" and form.is_valid():
         if is_vendor_user:
-            party = vendor_default_party
+            posted_party = request.POST.get("party")
+            if posted_party:
+                party = parties.filter(pk=posted_party).first()
+                if not party:
+                    messages.error(
+                        request,
+                        "Select a party linked to your vendor account.",
+                    )
+                    return redirect(redirect_back)
+            else:
+                party = selected_party or vendor_default_party
             if not party:
                 messages.error(
                     request,
@@ -481,7 +741,13 @@ def admin_worker_create(request):
                 return redirect(redirect_back)
             vendor = current_vendor
         else:
-            party = get_object_or_404(parties, pk=request.POST.get("party"))
+            party_id = request.POST.get("party") or (
+                existing_assignment.party_id if existing_assignment else None
+            )
+            party = parties.filter(pk=party_id).first()
+            if not party:
+                messages.error(request, "Select a valid party.")
+                return redirect(redirect_back)
             vendor_id = request.POST.get("vendor") or None
             allowed = (
                 party.authorised_vendors.filter(pk=vendor_id).first()
@@ -520,6 +786,8 @@ def admin_worker_create(request):
         issuing_rto = request.POST.get("issuing_rto", "").strip()
         dl_valid_until = None
         if is_driver:
+            if not dl_number and is_edit and latest_licence:
+                dl_number = latest_licence.licence_number
             if not dl_number:
                 messages.error(request, "Driving Licence Number is required for a Driver.")
                 return redirect(redirect_back)
@@ -529,13 +797,41 @@ def admin_worker_create(request):
                 except ValueError:
                     messages.error(request, "Enter a valid Driving Licence validity date.")
                     return redirect(redirect_back)
+            elif is_edit and latest_licence:
+                dl_valid_until = latest_licence.valid_until
 
-        card_type = request.POST.get("card_type") or WorkerAssignment.CardTypes.LIMITED
+        card_type = (
+            (request.POST.get("card_type") or "").strip()
+            if request.method == "POST"
+            else ""
+        )
+        if not card_type and existing_assignment:
+            card_type = existing_assignment.card_type
+        if not card_type:
+            card_type = WorkerAssignment.CardTypes.LIMITED
         if card_type not in dict(WorkerAssignment.CardTypes.choices):
             messages.error(request, "Select a valid card type.")
             return redirect(redirect_back)
 
-        officer_id = request.POST.get("officer") or None
+        officer_id = (
+            (request.POST.get("officer") or "").strip()
+            if request.method == "POST"
+            else ""
+        )
+        if not officer_id and is_edit:
+            officer_id = (
+                (request.POST.get("renew_officer") or "").strip()
+                or (
+                    existing_assignment.officer_in_charge_id
+                    if existing_assignment and existing_assignment.officer_in_charge_id
+                    else None
+                )
+                or (
+                    latest_application.assigned_officer_id
+                    if latest_application and latest_application.assigned_officer_id
+                    else None
+                )
+            )
         officer = (
             EmployeeProfile.objects.filter(
                 pk=officer_id,
@@ -551,16 +847,18 @@ def admin_worker_create(request):
             return redirect(redirect_back)
 
         try:
-            valid_from = (
-                date.fromisoformat(request.POST["valid_from"])
-                if request.POST.get("valid_from")
-                else None
-            )
-            valid_until = (
-                date.fromisoformat(request.POST["valid_until"])
-                if request.POST.get("valid_until")
-                else None
-            )
+            if request.POST.get("valid_from"):
+                valid_from = date.fromisoformat(request.POST["valid_from"])
+            elif existing_assignment and existing_assignment.valid_from:
+                valid_from = existing_assignment.valid_from
+            else:
+                valid_from = None
+            if request.POST.get("valid_until"):
+                valid_until = date.fromisoformat(request.POST["valid_until"])
+            elif existing_assignment and existing_assignment.valid_until:
+                valid_until = existing_assignment.valid_until
+            else:
+                valid_until = None
             if valid_from and valid_until and valid_until < valid_from:
                 raise ValueError(
                     "Assignment validity end date cannot be before its start date."
@@ -568,6 +866,96 @@ def admin_worker_create(request):
         except ValueError as exc:
             messages.error(request, str(exc) or "Enter valid assignment dates.")
             return redirect(redirect_back)
+
+        hiv_raw = (request.POST.get("hiv_test_status") or "").strip().upper()
+        if hiv_raw not in ("", "YES", "NO"):
+            messages.error(request, "Select Yes or No for the HIV test.")
+            return redirect(redirect_back)
+        hiv_test_date = None
+        if hiv_raw == "YES":
+            raw_hiv_date = (request.POST.get("hiv_test_date") or "").strip()
+            if not raw_hiv_date:
+                messages.error(request, "Enter the HIV test date.")
+                return redirect(redirect_back)
+            hiv_test_date = _parse_optional_date(raw_hiv_date)
+            if not hiv_test_date:
+                messages.error(request, "Enter a valid HIV test date.")
+                return redirect(redirect_back)
+        hiv_status = {
+            "YES": WorkerMedicalRecord.TestStatus.COMPLETED,
+            "NO": WorkerMedicalRecord.TestStatus.NOT_REQUIRED,
+        }.get(hiv_raw, WorkerMedicalRecord.TestStatus.NOT_RECORDED)
+        eye_checkup_date = _parse_optional_date(request.POST.get("eye_checkup_date"))
+        health_from = _parse_optional_date(request.POST.get("health_checkup_from"))
+        health_to = _parse_optional_date(request.POST.get("health_checkup_to"))
+        eyesight_result = (request.POST.get("eye_sight") or "").strip()
+        order_number = request.POST.get("order_number", "").strip()
+        police_raw = (request.POST.get("police_verification") or "").strip().upper()
+        verification_status = {
+            "YES": WorkerVerification.Status.VERIFIED,
+            "NO": WorkerVerification.Status.REJECTED,
+        }.get(police_raw, WorkerVerification.Status.NOT_SUBMITTED)
+        police_station = (request.POST.get("police_station") or "").strip()
+        pv_ref_number = (request.POST.get("pv_ref_number") or "").strip()
+        pv_valid_from = _parse_optional_date(request.POST.get("pv_valid_from"))
+        pv_valid_to = _parse_optional_date(request.POST.get("pv_valid_to"))
+
+        def _posted_yes_no(name, fallback=""):
+            raw = request.POST.get(name)
+            if raw is None:
+                return fallback or ""
+            raw = raw.strip().upper()
+            return raw if raw in ("YES", "NO") else ""
+
+        def _posted_date(name, fallback=None):
+            raw = request.POST.get(name)
+            if raw is None:
+                return fallback
+            raw = raw.strip()
+            if not raw:
+                return None
+            return _parse_optional_date(raw)
+
+        form_j_value = _posted_yes_no("form_j", instance.form_j if instance else "")
+        form_h_value = _posted_yes_no("form_h", instance.form_h if instance else "")
+        induction_training_value = _posted_yes_no(
+            "induction_training", instance.induction_training if instance else ""
+        )
+        induction_valid_until = _posted_date(
+            "induction_valid_to",
+            instance.induction_valid_until if instance else None,
+        )
+        if induction_training_value != "YES":
+            induction_valid_until = None
+        fallback_oisd_from = (
+            (instance.oisd_valid_from if instance else None)
+            or (latest_oisd_training.valid_from if latest_oisd_training else None)
+        )
+        fallback_oisd_to = (
+            (instance.oisd_valid_until if instance else None)
+            or (latest_oisd_training.valid_until if latest_oisd_training else None)
+        )
+        raw_oisd_from = request.POST.get("oisd_valid_from")
+        raw_oisd_to = request.POST.get("oisd_valid_to")
+        for field_label, raw_value in (
+            ("OISD-154 Valid From", raw_oisd_from),
+            ("OISD-154 Valid To", raw_oisd_to),
+        ):
+            if raw_value is not None and raw_value.strip():
+                try:
+                    date.fromisoformat(raw_value.strip())
+                except ValueError:
+                    messages.error(request, f"Enter a valid {field_label} date.")
+                    return redirect(redirect_back)
+        oisd_valid_from = _posted_date("oisd_valid_from", fallback_oisd_from)
+        oisd_valid_to = _posted_date("oisd_valid_to", fallback_oisd_to)
+        if oisd_valid_from and oisd_valid_to:
+            if oisd_valid_to < oisd_valid_from:
+                messages.error(
+                    request,
+                    "OISD-154 Valid To cannot be before OISD-154 Valid From.",
+                )
+                return redirect(redirect_back)
 
         apply_now = request.POST.get("apply_pass_now") == "1"
         pass_type = request.POST.get("pass_type", "").strip()
@@ -603,8 +991,23 @@ def admin_worker_create(request):
         with transaction.atomic():
             worker = form.save(commit=False)
             worker.vendor = vendor
+            worker.form_j = form_j_value
+            worker.form_h = form_h_value
+            worker.induction_training = induction_training_value
+            worker.induction_valid_until = induction_valid_until
+            worker.oisd_valid_from = oisd_valid_from
+            worker.oisd_valid_until = oisd_valid_to
             worker.save()
             form.save_m2m()
+
+            supporting_doc = request.FILES.get("supporting_doc")
+            if supporting_doc:
+                WorkerDocument.objects.create(
+                    worker=worker,
+                    document_type=WorkerDocument.DocumentTypes.OTHER,
+                    document=supporting_doc,
+                    original_filename=supporting_doc.name,
+                )
 
             check_start = req_start or valid_from or timezone.localdate()
             check_end = req_end or valid_until or check_start
@@ -616,27 +1019,189 @@ def admin_worker_create(request):
                 return redirect(redirect_back)
 
             if is_driver and dl_number:
-                WorkerDrivingLicence.objects.update_or_create(
+                if latest_licence:
+                    latest_licence.licence_number = dl_number
+                    latest_licence.issuing_rto = issuing_rto
+                    latest_licence.valid_until = dl_valid_until
+                    latest_licence.save(
+                        update_fields=[
+                            "licence_number",
+                            "issuing_rto",
+                            "valid_until",
+                        ]
+                    )
+                else:
+                    WorkerDrivingLicence.objects.update_or_create(
+                        worker=worker,
+                        licence_number=dl_number,
+                        defaults={
+                            "issuing_rto": issuing_rto,
+                            "valid_until": dl_valid_until,
+                        },
+                    )
+
+            assignment_defaults = {
+                "party": party,
+                "truck": truck,
+                "party_name": party.name,
+                "truck_number": truck.tt_number if truck else "",
+                "order_number": order_number,
+                "card_type": card_type,
+                "officer_in_charge": officer,
+                "valid_from": valid_from,
+                "valid_until": valid_until,
+                "status": WorkerAssignment.Status.ACTIVE,
+            }
+            reuse_assignment = bool(
+                existing_assignment and (is_admin_edit or is_vendor_edit)
+            )
+            if reuse_assignment:
+                assignment = existing_assignment
+                for field_name, field_value in assignment_defaults.items():
+                    setattr(assignment, field_name, field_value)
+                assignment.save()
+            else:
+                assignment = WorkerAssignment.objects.create(
                     worker=worker,
-                    licence_number=dl_number,
-                    defaults={
-                        "issuing_rto": issuing_rto,
-                        "valid_until": dl_valid_until,
-                    },
+                    **assignment_defaults,
                 )
 
-            assignment = WorkerAssignment.objects.create(
-                worker=worker,
-                party=party,
-                truck=truck,
-                party_name=party.name,
-                truck_number=truck.tt_number if truck else "",
-                order_number=request.POST.get("order_number", "").strip(),
-                card_type=card_type,
-                officer_in_charge=officer,
-                valid_from=valid_from,
-                valid_until=valid_until,
+            if reuse_assignment:
+                # Keep the issued card / latest application validity and officer
+                # in sync with worker/card edits on both Admin and Vendor sides.
+                latest_pass = GatePass.latest_for_worker(worker)
+                if latest_pass:
+                    if valid_from:
+                        latest_pass.valid_from = valid_from
+                    if valid_until:
+                        latest_pass.valid_until = valid_until
+                    latest_pass.is_active = True
+                    latest_pass.save(
+                        update_fields=["valid_from", "valid_until", "is_active"]
+                    )
+                if latest_application:
+                    changed = []
+                    if valid_from:
+                        latest_application.requested_start_date = valid_from
+                        changed.append("requested_start_date")
+                    if valid_until:
+                        latest_application.requested_end_date = valid_until
+                        changed.append("requested_end_date")
+                    if officer and latest_application.assigned_officer_id != officer.pk:
+                        latest_application.assigned_officer = officer
+                        changed.append("assigned_officer")
+                    if changed:
+                        changed.append("updated_at")
+                        latest_application.save(update_fields=changed)
+
+            has_medical_data = any([
+                hiv_status != WorkerMedicalRecord.TestStatus.NOT_RECORDED,
+                hiv_test_date,
+                eyesight_result,
+                eye_checkup_date,
+                health_from,
+                health_to,
+            ])
+            if has_medical_data or latest_medical:
+                medical_values = {
+                    "hiv_test_status": hiv_status,
+                    "hiv_test_date": hiv_test_date,
+                    "eyesight_result": eyesight_result,
+                    "eyesight_checkup_date": eye_checkup_date,
+                    "medical_fitness_from": health_from,
+                    "medical_fitness_until": health_to,
+                    "recorded_by": request.user if request.user.is_authenticated else None,
+                }
+                if latest_medical:
+                    for field_name, field_value in medical_values.items():
+                        setattr(latest_medical, field_name, field_value)
+                    latest_medical.save()
+                else:
+                    WorkerMedicalRecord.objects.create(
+                        worker=worker,
+                        **medical_values,
+                    )
+
+            has_verification_data = any([
+                verification_status != WorkerVerification.Status.NOT_SUBMITTED,
+                police_station,
+                pv_ref_number,
+                pv_valid_from,
+                pv_valid_to,
+            ])
+            if has_verification_data or latest_verification:
+                verification_values = {
+                    "status": verification_status,
+                    "police_station": police_station,
+                    "reference_number": pv_ref_number,
+                    "valid_from": pv_valid_from,
+                    "valid_until": pv_valid_to,
+                    "verified_by": request.user if request.user.is_authenticated else None,
+                }
+                if latest_verification:
+                    for field_name, field_value in verification_values.items():
+                        setattr(latest_verification, field_name, field_value)
+                    latest_verification.save()
+                else:
+                    WorkerVerification.objects.create(
+                        worker=worker,
+                        **verification_values,
+                    )
+
+            should_sync_oisd = bool(
+                oisd_valid_from
+                or oisd_valid_to
+                or "oisd_valid_from" in request.POST
+                or "oisd_valid_to" in request.POST
             )
+            if should_sync_oisd:
+                if latest_oisd_training:
+                    latest_oisd_training.training_type = (
+                        WorkerTraining.TrainingTypes.OISD
+                    )
+                    latest_oisd_training.valid_from = oisd_valid_from
+                    latest_oisd_training.valid_until = oisd_valid_to
+                    if not latest_oisd_training.training_name:
+                        latest_oisd_training.training_name = "OISD-154"
+                    latest_oisd_training.save(
+                        update_fields=[
+                            "training_type",
+                            "valid_from",
+                            "valid_until",
+                            "training_name",
+                        ]
+                    )
+                elif oisd_valid_from or oisd_valid_to:
+                    latest_oisd_training = WorkerTraining.objects.create(
+                        worker=worker,
+                        training_type=WorkerTraining.TrainingTypes.OISD,
+                        training_name="OISD-154",
+                        valid_from=oisd_valid_from,
+                        valid_until=oisd_valid_to,
+                    )
+
+            renewal_application = None
+            renewal_existing_pass = None
+            if renew_enabled and renew_officer and renew_start and renew_end:
+                renewal_existing_pass = GatePass.latest_for_worker(worker)
+                if subject_is_blocked(worker, party, renew_start, renew_end):
+                    messages.error(
+                        request,
+                        "Cannot submit renewal: this worker or party is currently blacklisted or suspended.",
+                    )
+                    return redirect(redirect_back)
+                renewal_application = GatePassApplication.objects.create(
+                    worker=worker,
+                    assignment=assignment,
+                    assigned_officer=renew_officer,
+                    pass_type=renew_pass_type,
+                    purpose=renew_purpose,
+                    requested_start_date=renew_start,
+                    requested_end_date=renew_end,
+                    renewed_pass=renewal_existing_pass,
+                    status=GatePassApplication.Status.PENDING,
+                    submitted_at=timezone.now(),
+                )
 
             if apply_now:
                 full_purpose = (
@@ -656,11 +1221,23 @@ def admin_worker_create(request):
                     submitted_at=timezone.now(),
                 )
 
-        if apply_now:
+        if renewal_application:
+            renew_message = (
+                f"Worker updated and renewal application #{renewal_application.pk} sent to "
+                f"{renew_officer.user.full_name}."
+            )
+            if renewal_existing_pass:
+                renew_message += (
+                    f" Existing pass number {renewal_existing_pass.pass_number} will be retained."
+                )
+            messages.success(request, renew_message)
+        elif apply_now:
             messages.success(
                 request,
                 f"Worker {worker.full_name} saved and Gate Pass application submitted to {officer.user.full_name}.",
             )
+        elif is_edit:
+            messages.success(request, "Worker information updated successfully.")
         else:
             messages.success(
                 request,
@@ -676,6 +1253,76 @@ def admin_worker_create(request):
             return redirect("card_list", card_group=target_group)
         return redirect("admin_worker_detail", worker_id=worker.pk)
 
+    def _field_value(name, fallback=""):
+        if request.method == "POST":
+            return request.POST.get(name, "")
+        return fallback or ""
+
+    existing_hiv_status = ""
+    if latest_medical:
+        if latest_medical.hiv_test_status == WorkerMedicalRecord.TestStatus.COMPLETED:
+            existing_hiv_status = "YES"
+        elif latest_medical.hiv_test_status == WorkerMedicalRecord.TestStatus.NOT_REQUIRED:
+            existing_hiv_status = "NO"
+    existing_police_status = ""
+    if latest_verification:
+        if latest_verification.status == WorkerVerification.Status.VERIFIED:
+            existing_police_status = "YES"
+        elif latest_verification.status == WorkerVerification.Status.REJECTED:
+            existing_police_status = "NO"
+    selected_officer_id = _field_value(
+        "officer",
+        latest_application.assigned_officer_id
+        if latest_application and latest_application.assigned_officer_id
+        else (
+            existing_assignment.officer_in_charge_id
+            if existing_assignment and existing_assignment.officer_in_charge_id
+            else ""
+        ),
+    )
+    selected_vendor_id = _field_value(
+        "vendor", instance.vendor_id if instance and instance.vendor_id else ""
+    )
+    selected_card_type = _field_value(
+        "card_type",
+        existing_assignment.card_type
+        if existing_assignment
+        else WorkerAssignment.CardTypes.LIMITED,
+    )
+    latest_issued_pass = None
+    if (
+        latest_application
+        and latest_application.status == GatePassApplication.Status.APPROVED
+    ):
+        candidate_pass = latest_application.effective_pass
+        if candidate_pass and candidate_pass.is_active:
+            latest_issued_pass = candidate_pass
+
+    existing_oisd_from = (
+        (instance.oisd_valid_from if instance and instance.oisd_valid_from else None)
+        or (latest_oisd_training.valid_from if latest_oisd_training else None)
+    )
+    existing_oisd_to = (
+        (instance.oisd_valid_until if instance and instance.oisd_valid_until else None)
+        or (latest_oisd_training.valid_until if latest_oisd_training else None)
+    )
+    editor_documents = (
+        list(instance.documents.all().order_by("-uploaded_at", "-pk"))
+        if instance
+        else []
+    )
+    if request.method == "POST":
+        effective_worker_type = (request.POST.get("worker_type") or "").strip()
+    elif instance:
+        effective_worker_type = instance.worker_type
+    elif card_group == "driver-helper":
+        effective_worker_type = Worker.WorkerTypes.DRIVER
+    else:
+        effective_worker_type = ""
+    if not effective_worker_type and card_group == "driver-helper":
+        effective_worker_type = Worker.WorkerTypes.DRIVER
+    is_driver_helper_form = effective_worker_type in DRIVER_HELPER_TYPES
+
     return render(
         request,
         "accounts/workers/worker_form.html",
@@ -683,23 +1330,166 @@ def admin_worker_create(request):
             "form": form,
             "parties": parties,
             "vendor_default_party": vendor_default_party,
+            "selected_party_id": selected_party_id,
+            "selected_truck_id": selected_truck_id,
+            "initial_trucks": initial_trucks,
             "vendors": vendors,
             "officers": officers,
             "locations": locations,
             "pass_types": GatePassApplication.PassTypes.choices,
+            "card_types": WorkerAssignment.CardTypes.choices,
             "is_vendor_user": is_vendor_user,
+            "is_vendor_edit": is_vendor_edit,
+            "vendor_has_multiple_parties": is_vendor_user and parties.count() > 1,
             "heading": (
-                "Apply for Driver / Helper Pass"
-                if card_group == "driver-helper"
+                "Edit Worker / Pass"
+                if is_edit
                 else (
-                    "Apply for Contract Worker / Guard Pass"
-                    if card_group == "contract-worker"
-                    else "Apply for Pass / Register Worker"
+                    "Apply for Driver / Helper Pass"
+                    if card_group == "driver-helper"
+                    else (
+                        "Apply for Contract Worker / Guard Pass"
+                        if card_group == "contract-worker"
+                        else "Apply for Pass / Register Worker"
+                    )
                 )
             ),
+            "submit_label": "Update Worker" if is_edit else "Save Worker",
             "aadhaar": aadhaar,
             "card_group": card_group,
             "existing_worker": instance,
+            "existing_assignment": existing_assignment,
+            "latest_medical": latest_medical,
+            "latest_licence": latest_licence,
+            "latest_verification": latest_verification,
+            "latest_application": latest_application,
+            "latest_issued_pass": latest_issued_pass,
+            "renew_default_start": renew_default_start.isoformat(),
+            "renew_default_end": renew_default_end.isoformat(),
+            "renew_default_officer_id": renew_default_officer_id,
+            "renew_default_pass_type": renew_default_pass_type,
+            "renew_default_purpose": renew_default_purpose,
+            "selected_officer_id": selected_officer_id,
+            "selected_vendor_id": selected_vendor_id,
+            "selected_card_type": selected_card_type,
+            "selected_valid_from": _field_value(
+                "valid_from",
+                existing_assignment.valid_from.isoformat()
+                if existing_assignment and existing_assignment.valid_from
+                else timezone.localdate().isoformat(),
+            ),
+            "selected_valid_until": _field_value(
+                "valid_until",
+                existing_assignment.valid_until.isoformat()
+                if existing_assignment and existing_assignment.valid_until
+                else "",
+            ),
+            "selected_order_number": _field_value(
+                "order_number",
+                existing_assignment.order_number if existing_assignment else "",
+            ),
+            "selected_dl_number": _field_value(
+                "dl_number",
+                latest_licence.licence_number if latest_licence else "",
+            ),
+            "selected_issuing_rto": _field_value(
+                "issuing_rto",
+                latest_licence.issuing_rto if latest_licence else "",
+            ),
+            "selected_dl_valid_until": _field_value(
+                "dl_valid_until",
+                latest_licence.valid_until.isoformat()
+                if latest_licence and latest_licence.valid_until
+                else "",
+            ),
+            "selected_skill_category": _field_value(
+                "skill_category",
+                instance.skill_category if instance else "",
+            ),
+            "selected_eye_sight": _field_value(
+                "eye_sight",
+                latest_medical.eyesight_result
+                if latest_medical and latest_medical.eyesight_result
+                else "OK",
+            ),
+            "selected_eye_checkup_date": _field_value(
+                "eye_checkup_date",
+                latest_medical.eyesight_checkup_date.isoformat()
+                if latest_medical and latest_medical.eyesight_checkup_date
+                else "",
+            ),
+            "selected_health_from": _field_value(
+                "health_checkup_from",
+                latest_medical.medical_fitness_from.isoformat()
+                if latest_medical and latest_medical.medical_fitness_from
+                else "",
+            ),
+            "selected_health_to": _field_value(
+                "health_checkup_to",
+                latest_medical.medical_fitness_until.isoformat()
+                if latest_medical and latest_medical.medical_fitness_until
+                else "",
+            ),
+            "selected_hiv_status": _field_value(
+                "hiv_test_status", existing_hiv_status
+            ),
+            "selected_hiv_date": _field_value(
+                "hiv_test_date",
+                latest_medical.hiv_test_date.isoformat()
+                if latest_medical and latest_medical.hiv_test_date
+                else "",
+            ),
+            "selected_police_verification": _field_value(
+                "police_verification", existing_police_status
+            ),
+            "selected_police_station": _field_value(
+                "police_station",
+                latest_verification.police_station if latest_verification else "",
+            ),
+            "selected_pv_ref_number": _field_value(
+                "pv_ref_number",
+                latest_verification.reference_number if latest_verification else "",
+            ),
+            "selected_pv_valid_from": _field_value(
+                "pv_valid_from",
+                latest_verification.valid_from.isoformat()
+                if latest_verification and latest_verification.valid_from
+                else "",
+            ),
+            "selected_pv_valid_to": _field_value(
+                "pv_valid_to",
+                latest_verification.valid_until.isoformat()
+                if latest_verification and latest_verification.valid_until
+                else "",
+            ),
+            "selected_form_j": _field_value(
+                "form_j", instance.form_j if instance else ""
+            ),
+            "selected_form_h": _field_value(
+                "form_h", instance.form_h if instance else ""
+            ),
+            "selected_induction_training": _field_value(
+                "induction_training",
+                instance.induction_training if instance else "",
+            ),
+            "selected_induction_valid_to": _field_value(
+                "induction_valid_to",
+                instance.induction_valid_until.isoformat()
+                if instance and instance.induction_valid_until
+                else "",
+            ),
+            "selected_oisd_from": _field_value(
+                "oisd_valid_from",
+                existing_oisd_from.isoformat()
+                if existing_oisd_from
+                else timezone.localdate().isoformat(),
+            ),
+            "selected_oisd_to": _field_value(
+                "oisd_valid_to",
+                existing_oisd_to.isoformat() if existing_oisd_to else "",
+            ),
+            "editor_documents": editor_documents,
+            "is_driver_helper_form": is_driver_helper_form,
         },
     )
 
@@ -851,6 +1641,25 @@ def admin_application_detail(request, application_id):
     latest_licence = worker.driving_licences.first()
     latest_training = worker.trainings.first()
 
+    assignment = application.assignment
+    effective_pass = application.effective_pass
+    use_pass_dates = bool(
+        effective_pass
+        and application.status == GatePassApplication.Status.APPROVED
+    )
+    edit_valid_from = (
+        effective_pass.valid_from if use_pass_dates else application.requested_start_date
+    )
+    edit_valid_until = (
+        effective_pass.valid_until if use_pass_dates else application.requested_end_date
+    )
+    edit_officer_id = application.assigned_officer_id or (
+        assignment.officer_in_charge_id if assignment else None
+    )
+    edit_card_type = (
+        assignment.card_type if assignment else WorkerAssignment.CardTypes.LIMITED
+    )
+
     return render(
         request,
         "accounts/applications/admin_application_detail.html",
@@ -863,6 +1672,12 @@ def admin_application_detail(request, application_id):
             "latest_licence": latest_licence,
             "latest_training": latest_training,
             "pass_types": GatePassApplication.PassTypes.choices,
+            "card_types": WorkerAssignment.CardTypes.choices,
+            "edit_valid_from": edit_valid_from,
+            "edit_valid_until": edit_valid_until,
+            "edit_officer_id": edit_officer_id,
+            "edit_card_type": edit_card_type,
+            "edit_order_number": assignment.order_number if assignment else "",
             "officers": EmployeeProfile.objects.filter(
                 is_active=True, user__is_active=True, user__role=User.Roles.EMPLOYEE
             ).select_related("user"),
@@ -1011,14 +1826,16 @@ def admin_application_update_renew(request, application_id):
     start_str = request.POST.get("requested_start_date", "").strip()
     end_str = request.POST.get("requested_end_date", "").strip()
     officer_id = request.POST.get("assigned_officer", "").strip()
+    card_type = request.POST.get("card_type", "").strip()
+    order_number = request.POST.get("order_number", "").strip()
 
     try:
         d1 = date.fromisoformat(start_str)
         d2 = date.fromisoformat(end_str)
         if d2 < d1:
-            raise ValueError("End date cannot be before start date.")
+            raise ValueError("Card valid upto cannot be before valid from.")
     except ValueError as exc:
-        messages.error(request, str(exc) or "Enter valid start and end dates.")
+        messages.error(request, str(exc) or "Enter valid card validity dates.")
         return redirect("admin_application_detail", application_id=application.pk)
 
     if pass_type in dict(GatePassApplication.PassTypes.choices):
@@ -1028,6 +1845,7 @@ def admin_application_update_renew(request, application_id):
     application.requested_start_date = d1
     application.requested_end_date = d2
 
+    officer = None
     if officer_id:
         officer = EmployeeProfile.objects.filter(
             pk=officer_id, is_active=True, user__is_active=True
@@ -1035,8 +1853,31 @@ def admin_application_update_renew(request, application_id):
         if officer:
             application.assigned_officer = officer
 
+    assignment = application.assignment
+    if assignment:
+        if card_type in dict(WorkerAssignment.CardTypes.choices):
+            assignment.card_type = card_type
+        assignment.order_number = order_number
+        if officer:
+            assignment.officer_in_charge = officer
+        assignment.valid_from = d1
+        assignment.valid_until = d2
+        assignment.status = WorkerAssignment.Status.ACTIVE
+        assignment.save()
+
+    # Keep the issued/effective pass in sync with the edited card validity.
+    effective_pass = application.effective_pass
+    if effective_pass:
+        effective_pass.valid_from = d1
+        effective_pass.valid_until = d2
+        effective_pass.is_active = True
+        effective_pass.save(update_fields=["valid_from", "valid_until", "is_active"])
+
     application.save()
-    messages.success(request, f"Application #{application.pk} updated.")
+    messages.success(
+        request,
+        f"Application #{application.pk} updated — card valid {d1:%d %b %Y} to {d2:%d %b %Y}.",
+    )
     return redirect("admin_application_detail", application_id=application.pk)
 
 
@@ -1125,6 +1966,17 @@ def admin_review_application(request, application_id):
                         "issued_by": request.user,
                         "is_active": True,
                     },
+                )
+            if application.assignment_id:
+                assignment_updates = {
+                    "valid_from": application.requested_start_date,
+                    "valid_until": application.requested_end_date,
+                    "status": WorkerAssignment.Status.ACTIVE,
+                }
+                if application.assigned_officer_id:
+                    assignment_updates["officer_in_charge_id"] = application.assigned_officer_id
+                WorkerAssignment.objects.filter(pk=application.assignment_id).update(
+                    **assignment_updates
                 )
 
     if decision == GatePassReview.Decision.APPROVED:

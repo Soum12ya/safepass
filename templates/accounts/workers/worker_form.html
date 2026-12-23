@@ -13,7 +13,7 @@
     <!-- ID / 12-DIGIT BAR (AUTO-VERIFIES AT 12 DIGITS WITH GREEN TICK) -->
     <div class="ef-card">
         <div class="ef-bar">ENTER 12-DIGIT ID NUMBER</div>
-        <div class="ef-body ef-aadhaar-grid">
+        <div class="ef-body ef-aadhaar-single">
             <div class="ef-aadhaar-wrap">
                 <div class="ef-input-icon-wrap" id="aadhaarBoxWrap">
                     <input id="aadhaarLookup"
@@ -28,23 +28,13 @@
                 </div>
                 <div id="aadhaarStatusBadge" class="ef-status-badge" hidden></div>
             </div>
-
-            <div class="ef-field">
-                <label for="topIssueDate">Card Issue Date <span class="req">*</span></label>
-                <input type="date" id="topIssueDate" value="{% now 'Y-m-d' %}">
-            </div>
-
-            <div class="ef-field">
-                <label for="topCardType">Card Type</label>
-                <select id="topCardType">
-                    <option value="TEMPORARY">Temporary</option>
-                    <option value="LIMITED">Limited (PERM)</option>
-                    <option value="PERMANENT">Permanent</option>
-                </select>
-            </div>
         </div>
         <div id="lookupMessage" class="ef-help-bar" aria-live="polite">
-            Enter a 12-digit ID number — the form opens automatically.
+            {% if existing_worker and existing_worker.aadhaar_last4 %}
+                Existing ID on file: XXXX-XXXX-{{ existing_worker.aadhaar_last4 }}. Enter a new 12-digit ID only to replace it.
+            {% else %}
+                Enter a 12-digit ID number — the form opens automatically.
+            {% endif %}
         </div>
     </div>
 
@@ -54,7 +44,9 @@
               enctype="multipart/form-data"
               id="passMainForm"
               data-is-vendor="{{ is_vendor_user|yesno:'true,false' }}"
+              data-existing-worker="{{ existing_worker|yesno:'true,false' }}"
               data-auto-party-id="{{ vendor_default_party.pk|default:'' }}"
+              data-trucks-url-template="{% url 'party_trucks_ajax' party_id=0 %}"
               novalidate>
             {% csrf_token %}
             {{ form.aadhaar_encrypted }}
@@ -71,7 +63,7 @@
                     <div class="ef-grid-4">
                         <div class="ef-field">
                             <label for="partySelect">Party <span class="req">*</span></label>
-                            {% if is_vendor_user and vendor_default_party %}
+                            {% if is_vendor_user and vendor_default_party and not vendor_has_multiple_parties %}
                                 <input type="hidden" name="party" id="partySelect" value="{{ vendor_default_party.pk }}">
                                 <div class="ef-static-info">
                                     <strong>{{ vendor_default_party.name }}</strong>
@@ -82,6 +74,7 @@
                                     <option value="">Select</option>
                                     {% for p in parties %}
                                         <option value="{{ p.pk }}"
+                                                {% if selected_party_id == p.pk %}selected{% endif %}
                                                 data-vendor="{{ p.vendor_id|default:'' }}"
                                                 data-authorised="{% for v in p.authorised_vendors.all %}{{ v.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">
                                             {{ p.name }}{% if p.sap_code %} · {{ p.sap_code }}{% endif %}
@@ -146,26 +139,48 @@
                             {{ form.joining_date }}
                         </div>
 
+                        <div class="ef-field">
+                            <label for="{{ form.emergency_contact_name.id_for_label }}">Emergency Contact</label>
+                            {{ form.emergency_contact_name }}
+                            {% for error in form.emergency_contact_name.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="{{ form.emergency_contact_mobile.id_for_label }}">Emergency Mobile</label>
+                            {{ form.emergency_contact_mobile }}
+                            {% for error in form.emergency_contact_mobile.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="orderNumberInput">Order No <span class="req">*</span></label>
+                            <input name="order_number" id="orderNumberInput" value="{{ selected_order_number }}" placeholder="Order / Contract No" required>
+                        </div>
+
                         <div class="ef-field" id="truckFieldBox">
                             <label for="truckSelect">Truck Number <span class="req" id="truckReqStar" hidden>*</span></label>
-                            <select name="truck" id="truckSelect">
+                            <select name="truck" id="truckSelect" data-loaded-party="{{ selected_party_id }}">
                                 <option value="">Select</option>
+                                {% for t in initial_trucks %}
+                                <option value="{{ t.pk }}" {% if selected_truck_id == t.pk %}selected{% endif %}>
+                                    {{ t.tt_number }}{% if t.capacity %} ({{ t.capacity }}){% endif %}
+                                </option>
+                                {% endfor %}
                             </select>
                         </div>
 
                         <div class="ef-field" id="dlNumberBox">
                             <label for="dlNumberInput">DL Number <span class="req" id="dlReqStar" hidden>*</span></label>
-                            <input name="dl_number" id="dlNumberInput" placeholder="Driving Licence No">
+                            <input name="dl_number" id="dlNumberInput" value="{{ selected_dl_number }}" placeholder="Driving Licence No">
                         </div>
 
                         <div class="ef-field" id="dlRtoBox">
                             <label for="issuingRtoInput">Issuing RTO</label>
-                            <input name="issuing_rto" id="issuingRtoInput" placeholder="Issuing RTO">
+                            <input name="issuing_rto" id="issuingRtoInput" value="{{ selected_issuing_rto }}" placeholder="Issuing RTO">
                         </div>
 
                         <div class="ef-field" id="dlValidBox">
                             <label for="dlValidUntilInput">DL Validity</label>
-                            <input type="date" name="dl_valid_until" id="dlValidUntilInput">
+                            <input type="date" name="dl_valid_until" id="dlValidUntilInput" value="{{ selected_dl_valid_until }}">
                         </div>
                     </div>
 
@@ -187,59 +202,73 @@
                     <div class="ef-grid-4">
                         <div class="ef-field">
                             <label for="id_eye_sight">Eye Sight</label>
-                            <input id="id_eye_sight" name="eye_sight" value="OK" placeholder="OK">
+                            <input id="id_eye_sight" name="eye_sight" value="{{ selected_eye_sight }}" placeholder="OK">
                         </div>
 
                         <div class="ef-field">
                             <label for="id_eye_checkup_date">Eye Checkup</label>
-                            <input id="id_eye_checkup_date" type="date" name="eye_checkup_date">
+                            <input id="id_eye_checkup_date" type="date" name="eye_checkup_date" value="{{ selected_eye_checkup_date }}">
                         </div>
 
                         <div class="ef-field">
                             <label for="id_health_checkup_from">Health Checkup From <span class="req">*</span></label>
-                            <input id="id_health_checkup_from" type="date" name="health_checkup_from" required>
+                            <input id="id_health_checkup_from" type="date" name="health_checkup_from" value="{{ selected_health_from }}" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_health_checkup_to">Health Checkup To <span class="req">*</span></label>
-                            <input id="id_health_checkup_to" type="date" name="health_checkup_to" required>
+                            <input id="id_health_checkup_to" type="date" name="health_checkup_to" value="{{ selected_health_to }}" required>
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="hivTestSelect">HIV Test <span class="req">*</span></label>
+                            <select id="hivTestSelect" name="hiv_test_status" required>
+                                <option value="">Select</option>
+                                <option value="YES" {% if selected_hiv_status == 'YES' %}selected{% endif %}>Yes</option>
+                                <option value="NO" {% if selected_hiv_status == 'NO' %}selected{% endif %}>No</option>
+                            </select>
+                        </div>
+
+                        <div class="ef-field" id="hivDateBox">
+                            <label for="hivTestDateInput">HIV Test Date</label>
+                            <input id="hivTestDateInput" type="date" name="hiv_test_date" value="{{ selected_hiv_date }}" {% if selected_hiv_status != 'YES' %}disabled{% endif %}>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_police_verification">Police Verification</label>
                             <select id="id_police_verification" name="police_verification">
                                 <option value="">Select</option>
-                                <option value="YES">Yes</option>
-                                <option value="NO">No</option>
+                                <option value="YES" {% if selected_police_verification == 'YES' %}selected{% endif %}>Yes</option>
+                                <option value="NO" {% if selected_police_verification == 'NO' %}selected{% endif %}>No</option>
                             </select>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_police_station">Police Station</label>
-                            <input id="id_police_station" name="police_station" placeholder="Police Station">
+                            <input id="id_police_station" name="police_station" value="{{ selected_police_station }}" placeholder="Police Station">
                         </div>
 
                         <div class="ef-field">
                             <label for="id_pv_ref_number">Ref <span class="req">*</span></label>
-                            <input id="id_pv_ref_number" name="pv_ref_number" placeholder="Reference No" required>
+                            <input id="id_pv_ref_number" name="pv_ref_number" value="{{ selected_pv_ref_number }}" placeholder="Reference No" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_pv_valid_from">PV Valid From</label>
-                            <input id="id_pv_valid_from" type="date" name="pv_valid_from">
+                            <input id="id_pv_valid_from" type="date" name="pv_valid_from" value="{{ selected_pv_valid_from }}">
                         </div>
 
                         <div class="ef-field">
                             <label for="id_pv_valid_to">PV Valid To</label>
-                            <input id="id_pv_valid_to" type="date" name="pv_valid_to">
+                            <input id="id_pv_valid_to" type="date" name="pv_valid_to" value="{{ selected_pv_valid_to }}">
                         </div>
 
                         <div class="ef-field">
                             <label for="id_form_j">Form J</label>
                             <select id="id_form_j" name="form_j">
                                 <option value="">Select</option>
-                                <option value="YES">Yes</option>
-                                <option value="NO">No</option>
+                                <option value="YES" {% if selected_form_j == 'YES' %}selected{% endif %}>Yes</option>
+                                <option value="NO" {% if selected_form_j == 'NO' %}selected{% endif %}>No</option>
                             </select>
                         </div>
 
@@ -247,8 +276,8 @@
                             <label for="id_form_h">Form H</label>
                             <select id="id_form_h" name="form_h">
                                 <option value="">Select</option>
-                                <option value="YES">Yes</option>
-                                <option value="NO">No</option>
+                                <option value="YES" {% if selected_form_h == 'YES' %}selected{% endif %}>Yes</option>
+                                <option value="NO" {% if selected_form_h == 'NO' %}selected{% endif %}>No</option>
                             </select>
                         </div>
 
@@ -256,62 +285,73 @@
                             <label for="id_induction_training">Induction Training</label>
                             <select id="id_induction_training" name="induction_training">
                                 <option value="">Select</option>
-                                <option value="YES">Yes</option>
-                                <option value="NO">No</option>
+                                <option value="YES" {% if selected_induction_training == 'YES' %}selected{% endif %}>Yes</option>
+                                <option value="NO" {% if selected_induction_training == 'NO' %}selected{% endif %}>No</option>
                             </select>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_induction_valid_to">Induction Valid To</label>
-                            <input id="id_induction_valid_to" type="date" name="induction_valid_to">
+                            <input id="id_induction_valid_to" type="date" name="induction_valid_to" value="{{ selected_induction_valid_to }}">
                         </div>
 
                         <div class="ef-field">
                             <label for="id_oisd_valid_from">OISD-154 Valid From <span class="req">*</span></label>
-                            <input id="id_oisd_valid_from" type="date" name="oisd_valid_from" value="{% now 'Y-m-d' %}" required>
+                            <input id="id_oisd_valid_from" type="date" name="oisd_valid_from" value="{{ selected_oisd_from }}" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_oisd_valid_to">OISD-154 Valid To <span class="req">*</span></label>
-                            <input id="id_oisd_valid_to" type="date" name="oisd_valid_to" required>
-                        </div>
-
-                        <div class="ef-field">
-                            <label for="orderNumberInput">Order No <span class="req">*</span></label>
-                            <input name="order_number" id="orderNumberInput" placeholder="Order / Contract No" required>
+                            <input id="id_oisd_valid_to" type="date" name="oisd_valid_to" value="{{ selected_oisd_to }}" required>
+                            <small id="oisdValidityHint" class="ef-duration-hint">Default: 30 days from Valid From (changeable)</small>
                         </div>
 
                         <div class="ef-field">
                             <label for="id_skill_category">Skill Category</label>
-                            <input id="id_skill_category" name="skill_category" placeholder="Skill Category">
+                            <input id="id_skill_category" name="skill_category" value="{{ selected_skill_category }}" placeholder="Skill Category">
                         </div>
+
+                        {% if not is_driver_helper_form %}
+                        <div class="ef-field">
+                            <label for="{{ form.skill_entity.id_for_label }}">Skill Option</label>
+                            {{ form.skill_entity }}
+                            {% for error in form.skill_entity.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        </div>
+
+                        <div class="ef-field">
+                            <label for="{{ form.designation_entity.id_for_label }}">Designation Option</label>
+                            {{ form.designation_entity }}
+                            {% for error in form.designation_entity.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
+                        </div>
+                        {% endif %}
 
                         <div class="ef-field">
                             <label for="officerSelect">Officer Incharge <span class="req">*</span></label>
                             <select name="officer" id="officerSelect" required>
                                 <option value="">Select</option>
                                 {% for o in officers %}
-                                    <option value="{{ o.pk }}">{{ o.employee_id }} · {{ o.user.full_name }}</option>
+                                    <option value="{{ o.pk }}" {% if selected_officer_id|stringformat:'s' == o.pk|stringformat:'s' %}selected{% endif %}>{{ o.employee_id }} · {{ o.user.full_name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
 
                         <div class="ef-field">
                             <label for="validFromInput">Card Valid From <span class="req">*</span></label>
-                            <input type="date" name="valid_from" id="validFromInput" value="{% now 'Y-m-d' %}" required>
+                            <input type="date" name="valid_from" id="validFromInput" value="{{ selected_valid_from }}" required>
                         </div>
 
                         <div class="ef-field">
                             <label for="validUntilInput">Card Valid Upto <span class="req">*</span></label>
-                            <input type="date" name="valid_until" id="validUntilInput" required>
+                            <input type="date" name="valid_until" id="validUntilInput" value="{{ selected_valid_until }}" required>
+                            <small id="cardDurationHint" class="ef-duration-hint">Duration: select valid from &amp; valid upto</small>
                         </div>
 
                         <div class="ef-field">
                             <label for="cardTypeSelect">Card Type <span class="req">*</span></label>
                             <select name="card_type" id="cardTypeSelect" required>
-                                <option value="TEMPORARY">Temporary</option>
-                                <option value="LIMITED">Limited (PERM)</option>
-                                <option value="PERMANENT">Permanent</option>
+                                {% for val, lbl in card_types %}
+                                <option value="{{ val }}"{% if existing_assignment and selected_card_type == val %} selected{% endif %}>{{ lbl }}</option>
+                                {% endfor %}
                             </select>
                         </div>
 
@@ -321,7 +361,7 @@
                             <select name="vendor" id="vendorSelect">
                                 <option value="">Admin-managed</option>
                                 {% for v in vendors %}
-                                    <option value="{{ v.pk }}">{{ v.company_name }}</option>
+                                    <option value="{{ v.pk }}" {% if selected_vendor_id|stringformat:'s' == v.pk|stringformat:'s' %}selected{% endif %}>{{ v.company_name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -339,15 +379,37 @@
                 </div>
             </div>
 
-            <!-- STEP 3: UPLOAD PHOTO (WITH CAMERA) + GATE PASS APPLICATION -->
+            <!-- STEP 3: UPLOAD PHOTO (WITH CAMERA) + SUPPORTING DOCUMENTS -->
             <div class="ef-card step-panel" data-step="3" hidden>
-                <div class="ef-bar">UPLOAD / CLICK PICTURE & GATE PASS APPLICATION (STEP 3 OF 3)</div>
+                <div class="ef-bar">UPLOAD / CLICK PICTURE (STEP 3 OF 3)</div>
                 <div class="ef-body">
                     <div class="ef-validation-banner" data-step-error="3" role="alert" hidden></div>
                     <div class="ef-grid-4 ef-mb-12">
                         <div class="ef-field ef-span-2 ef-upload-card">
                             <label for="id_photo">Upload Picture / Camera <span class="req">*</span></label>
                             <div class="ef-photo-widget">{{ form.photo }}</div>
+                            {% if existing_worker and existing_worker.photo %}
+                                <div class="ef-photo-preview-wrap">
+                                    {% if is_vendor_user %}
+                                        <img src="{% url 'vendor_worker_photo' existing_worker.pk %}"
+                                             alt="Current worker photograph"
+                                             class="ef-photo-preview">
+                                    {% else %}
+                                        <img src="{% url 'admin_worker_photo' existing_worker.pk %}"
+                                             alt="Current worker photograph"
+                                             class="ef-photo-preview">
+                                    {% endif %}
+                                </div>
+                                <small class="ef-current-file">
+                                    Current:
+                                    {% if is_vendor_user %}
+                                        <a href="{% url 'vendor_worker_photo' existing_worker.pk %}" target="_blank" rel="noopener noreferrer">{{ existing_worker.photo.name }}</a>
+                                    {% else %}
+                                        <a href="{% url 'admin_worker_photo' existing_worker.pk %}" target="_blank" rel="noopener noreferrer">{{ existing_worker.photo.name }}</a>
+                                    {% endif %}
+                                </small>
+                            {% endif %}
+                            {% for error in form.photo.errors %}<small class="vw-field-error">{{ error }}</small>{% endfor %}
                         </div>
 
                         <div class="ef-field ef-span-2 ef-upload-card">
@@ -361,43 +423,115 @@
                         </div>
                     </div>
 
-                    <div class="ef-pass-header">
-                        <strong>GATE PASS APPLICATION</strong>
-                        <label class="ef-pass-toggle">
-                            <input type="checkbox" id="applyPassToggle" name="apply_pass_now" value="1" checked>
-                            Submit to Officer immediately
-                        </label>
-                    </div>
-
-                    <div class="ef-grid-4" id="passFieldsWrap">
-                        <div class="ef-field">
-                            <label for="passTypeInput">Pass Type <span class="req">*</span></label>
-                            <select name="pass_type" id="passTypeInput">
-                                {% for value, label in pass_types %}
-                                    <option value="{{ value }}">{{ label }}</option>
+                    {% if existing_worker %}
+                    <div class="ef-existing-docs">
+                        <div class="ef-subbar">EXISTING DOCUMENTS ({{ editor_documents|length }})</div>
+                        {% if editor_documents %}
+                            <div class="ef-doc-list">
+                                {% for doc in editor_documents %}
+                                <div class="ef-doc-item">
+                                    <div>
+                                        <div class="ef-doc-type">{{ doc.get_document_type_display }}</div>
+                                        <div class="ef-doc-meta">{{ doc.original_filename|default:"Uploaded file" }} · {{ doc.uploaded_at|date:"d M Y" }}</div>
+                                    </div>
+                                    {% if is_vendor_user %}
+                                        <a href="{% url 'vendor_worker_document_download' existing_worker.pk doc.pk %}"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="ef-doc-btn">View / Download</a>
+                                    {% else %}
+                                        <a href="{% url 'admin_worker_document_download' existing_worker.pk doc.pk %}"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="ef-doc-btn">View / Download</a>
+                                    {% endif %}
+                                </div>
                                 {% endfor %}
-                            </select>
+                            </div>
+                        {% else %}
+                            <div class="ef-empty-inline">No supporting documents uploaded yet.</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    {% if is_vendor_edit %}
+                    <div class="ef-renew-box">
+                        <div class="ef-subbar">RENEW PASS &amp; SUBMIT TO OFFICER (OPTIONAL)</div>
+                        <div class="ef-renew-toggle-row">
+                            <label class="ef-renew-check">
+                                <input type="checkbox" name="renew_pass" value="1" id="id_renew_pass"
+                                       {% if request.POST.renew_pass == '1' %}checked{% endif %}>
+                                <span>Apply for Gate Pass Renewal with same worker details</span>
+                            </label>
+                            {% if latest_application %}
+                                <span class="ef-renew-meta">
+                                    Latest Status: <strong>{{ latest_application.get_status_display }}</strong>
+                                    {% if latest_application.requested_end_date %}
+                                        (Valid till {{ latest_application.requested_end_date|date:"d M Y" }})
+                                    {% endif %}
+                                </span>
+                            {% endif %}
+                            {% if latest_issued_pass %}
+                                <a href="{% url 'gate_pass_pdf' latest_issued_pass.pk %}?mode=view"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="ef-pdf-badge">
+                                    View / Print Pass
+                                </a>
+                            {% endif %}
                         </div>
-                        <div class="ef-field">
-                            <label for="reqStartInput">Requested From <span class="req">*</span></label>
-                            <input type="date" name="req_start_date" id="reqStartInput" min="{% now 'Y-m-d' %}" value="{% now 'Y-m-d' %}" required>
-                        </div>
-                        <div class="ef-field">
-                            <label for="reqEndInput">Requested Until (Max 1 Month / 30d) <span class="req">*</span></label>
-                            <input type="date" name="req_end_date" id="reqEndInput" min="{% now 'Y-m-d' %}" required>
-                        </div>
-                        <div class="ef-field">
-                            <label for="purposeInput">Purpose of Entry <span class="req">*</span></label>
-                            <input type="text" name="purpose" id="purposeInput" placeholder="Work / delivery / plant entry purpose" required>
+                        <div class="ef-grid-4 vw-mt-12">
+                            <div class="ef-field">
+                                <label for="id_renew_pass_type">Pass Type <span class="req">*</span></label>
+                                <select name="renew_pass_type" id="id_renew_pass_type">
+                                    {% for val, label in pass_types %}
+                                        <option value="{{ val }}"
+                                            {% if request.POST.renew_pass_type %}
+                                                {% if request.POST.renew_pass_type == val %}selected{% endif %}
+                                            {% elif renew_default_pass_type == val %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="ef-field">
+                                <label for="id_renew_start_date">Requested From <span class="req">*</span></label>
+                                <input type="date"
+                                       name="renew_start_date"
+                                       id="id_renew_start_date"
+                                       value="{{ request.POST.renew_start_date|default:renew_default_start }}">
+                            </div>
+                            <div class="ef-field">
+                                <label for="id_renew_end_date">Requested Until (Max 1 Month / 30d) <span class="req">*</span></label>
+                                <input type="date"
+                                       name="renew_end_date"
+                                       id="id_renew_end_date"
+                                       value="{{ request.POST.renew_end_date|default:renew_default_end }}">
+                            </div>
+                            <div class="ef-field">
+                                <label for="id_renew_officer">Assigned Officer <span class="req">*</span></label>
+                                <select name="renew_officer" id="id_renew_officer">
+                                    <option value="">-- Select Officer --</option>
+                                    {% for off in officers %}
+                                        <option value="{{ off.pk }}"
+                                            {% if request.POST.renew_officer %}
+                                                {% if request.POST.renew_officer == off.pk|stringformat:"s" %}selected{% endif %}
+                                            {% elif renew_default_officer_id == off.pk %}selected{% endif %}>
+                                            {{ off.user.full_name }}{% if off.designation %} ({{ off.designation }}){% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
                         </div>
                     </div>
+                    {% endif %}
 
                     <div class="step-footer">
                         <div class="ef-footer-actions">
                             <button type="button" class="btn-light" data-prev="2">← Previous</button>
                             <button type="button" class="ef-all-btn" data-show-all>All Fields</button>
-                            <button type="button" class="btn-light" id="resetNewBtn">Clear Form</button>
-                            <button type="submit" class="ef-next-btn ef-submit-btn">Save Worker & Apply for Pass</button>
+                            {% if not existing_worker %}<button type="button" class="btn-light" id="resetNewBtn">Clear Form</button>{% endif %}
+                            <button type="submit" class="ef-next-btn ef-submit-btn">{{ submit_label|default:"Save Worker" }}</button>
                         </div>
                         <small class="ef-req-note">Marked with * Are Required</small>
                     </div>
@@ -442,12 +576,7 @@
 .ef-footer-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .ef-submit-btn { padding: 9px 22px; }
 
-.ef-aadhaar-grid {
-    display: grid;
-    grid-template-columns: 2.2fr 1fr 1fr;
-    gap: 10px;
-    align-items: center;
-}
+.ef-aadhaar-single { display: block; }
 .ef-aadhaar-wrap { display: flex; align-items: center; gap: 8px; }
 .ef-input-icon-wrap { position: relative; flex: 1; display: flex; align-items: center; }
 .ef-input-icon-wrap input {
@@ -518,23 +647,104 @@
 }
 .ef-upload-card { overflow: hidden; gap: 8px; padding: 10px 12px; }
 .ef-photo-widget { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.ef-pass-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-    flex-wrap: wrap;
-    gap: 8px;
+.ef-current-file { font-size: 11px; color: #475569; word-break: break-all; }
+.ef-current-file a { color: #07539b; font-weight: 700; text-decoration: none; }
+.ef-photo-preview-wrap { display: flex; align-items: center; }
+.ef-photo-preview {
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
 }
-.ef-pass-header strong { font-size: 12px; color: #07539b; }
-.ef-pass-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+.ef-existing-docs {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+}
+.ef-subbar {
     font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .03em;
+    color: #334155;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+.ef-doc-list { display: flex; flex-direction: column; gap: 8px; }
+.ef-doc-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid #d8dee6;
+    border-radius: 6px;
+    background: #f8fafc;
+}
+.ef-doc-type { font-size: 12.5px; font-weight: 700; color: #0f172a; }
+.ef-doc-meta { font-size: 11px; color: #64748b; word-break: break-all; }
+.ef-doc-btn {
+    background: #07539b;
+    color: #ffffff !important;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 11px;
     font-weight: 700;
+    text-decoration: none !important;
+    white-space: nowrap;
+}
+.ef-empty-inline { font-size: 12px; color: #64748b; font-weight: 600; }
+.vw-field-error { color: #dc2626; font-size: 11px; font-weight: 700; }
+.ef-duration-hint { font-size: 10.5px; font-weight: 700; color: #64748b; }
+.ef-renew-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+.ef-renew-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 9px 12px;
+    margin-top: 8px;
+}
+.ef-renew-check {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
     cursor: pointer;
 }
+.ef-renew-check input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    accent-color: #f28c28;
+}
+.ef-renew-meta { font-size: 12px; color: #475569; }
+.ef-pdf-badge {
+    background: #07539b;
+    color: #ffffff !important;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none !important;
+}
+.vw-mt-12 { margin-top: 12px; }
 
 .step-footer {
     display: flex;
@@ -569,7 +779,6 @@
 
 @media (max-width: 1024px) {
     .ef-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ef-aadhaar-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
     .ef-grid-4 { grid-template-columns: 1fr; }
@@ -597,17 +806,184 @@
         if (fatherNameField) fatherNameField.dataset.required = 'true';
     }
 
-    const topIssueDate = document.getElementById('topIssueDate');
-    const topCardType = document.getElementById('topCardType');
+    const hivTestSelect = document.getElementById('hivTestSelect');
+    const hivTestDateInput = document.getElementById('hivTestDateInput');
+    const hivDateBox = document.getElementById('hivDateBox');
     const validFromInput = document.getElementById('validFromInput');
+    const validUntilInput = document.getElementById('validUntilInput');
+    const cardDurationHint = document.getElementById('cardDurationHint');
     const cardTypeSelect = document.getElementById('cardTypeSelect');
+    const oisdFromInput = document.getElementById('id_oisd_valid_from');
+    const oisdToInput = document.getElementById('id_oisd_valid_to');
+    const oisdValidityHint = document.getElementById('oisdValidityHint');
 
-    if (topIssueDate && validFromInput) {
-        topIssueDate.addEventListener('change', () => { validFromInput.value = topIssueDate.value; });
+    function parseIsoDate(value) {
+        if (!value) return null;
+        const parts = String(value).split('-').map(Number);
+        if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) return null;
+        return new Date(parts[0], parts[1] - 1, parts[2]);
     }
-    if (topCardType && cardTypeSelect) {
-        topCardType.addEventListener('change', () => { cardTypeSelect.value = topCardType.value; });
-        cardTypeSelect.addEventListener('change', () => { topCardType.value = cardTypeSelect.value; });
+
+    function formatIsoDate(dateValue) {
+        const year = dateValue.getFullYear();
+        const month = String(dateValue.getMonth() + 1).padStart(2, '0');
+        const day = String(dateValue.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function formatDisplayDate(dateValue) {
+        const day = String(dateValue.getDate()).padStart(2, '0');
+        const month = String(dateValue.getMonth() + 1).padStart(2, '0');
+        return `${day}-${month}-${dateValue.getFullYear()}`;
+    }
+
+    function addMonths(dateValue, months) {
+        const targetMonthStart = new Date(
+            dateValue.getFullYear(),
+            dateValue.getMonth() + months,
+            1
+        );
+        const lastDay = new Date(
+            targetMonthStart.getFullYear(),
+            targetMonthStart.getMonth() + 1,
+            0
+        ).getDate();
+        targetMonthStart.setDate(Math.min(dateValue.getDate(), lastDay));
+        return targetMonthStart;
+    }
+
+    function addDays(dateValue, days) {
+        const result = new Date(
+            dateValue.getFullYear(),
+            dateValue.getMonth(),
+            dateValue.getDate()
+        );
+        result.setDate(result.getDate() + days);
+        return result;
+    }
+
+    function getOisdError() {
+        if (!oisdFromInput || !oisdToInput) return '';
+        const fromVal = oisdFromInput.value;
+        const toVal = oisdToInput.value;
+        if (!fromVal || !toVal) return '';
+        const fromDate = parseIsoDate(fromVal);
+        const toDate = parseIsoDate(toVal);
+        if (!fromDate || !toDate) return '';
+        if (toDate < fromDate) {
+            return 'OISD-154 Valid To cannot be before OISD-154 Valid From.';
+        }
+        return '';
+    }
+
+    function syncOisdValidity() {
+        if (!oisdFromInput || !oisdToInput) return;
+        const fromVal = oisdFromInput.value;
+        if (!fromVal) {
+            oisdToInput.removeAttribute('min');
+            oisdToInput.removeAttribute('max');
+            if (oisdValidityHint) {
+                oisdValidityHint.textContent = 'Default: 30 days from Valid From (changeable)';
+                oisdValidityHint.style.color = '';
+            }
+            return;
+        }
+        const fromDate = parseIsoDate(fromVal);
+        if (!fromDate) return;
+        oisdToInput.min = fromVal;
+        oisdToInput.removeAttribute('max');
+        const defaultToDate = addDays(fromDate, 30);
+        const error = getOisdError();
+        if (oisdValidityHint) {
+            if (error) {
+                oisdValidityHint.textContent = error;
+                oisdValidityHint.style.color = '#dc2626';
+            } else {
+                const toDate = parseIsoDate(oisdToInput.value);
+                if (toDate && toDate > defaultToDate) {
+                    oisdValidityHint.textContent =
+                        'Extended validity: ' + formatDisplayDate(toDate) +
+                        ' (default is 30 days)';
+                } else {
+                    oisdValidityHint.textContent =
+                        'Default 30 days (up to ' + formatDisplayDate(defaultToDate) +
+                        ') — you can extend Valid To manually';
+                }
+                oisdValidityHint.style.color = '';
+            }
+        }
+    }
+
+    if (oisdFromInput) {
+        oisdFromInput.addEventListener('change', () => {
+            const fromDate = parseIsoDate(oisdFromInput.value);
+            if (fromDate) {
+                oisdToInput.value = formatIsoDate(addDays(fromDate, 30));
+            }
+            syncOisdValidity();
+        });
+    }
+    if (oisdToInput) oisdToInput.addEventListener('change', syncOisdValidity);
+    syncOisdValidity();
+
+    function syncHivFields() {
+        if (!hivTestSelect || !hivTestDateInput) return;
+        const isYes = hivTestSelect.value === 'YES';
+        hivTestDateInput.disabled = !isYes;
+        hivTestDateInput.required = isYes;
+        if (hivDateBox) hivDateBox.classList.toggle('is-disabled', !isYes);
+        if (!isYes) hivTestDateInput.value = '';
+    }
+    if (hivTestSelect) {
+        hivTestSelect.addEventListener('change', syncHivFields);
+        syncHivFields();
+    }
+
+    function updateCardDuration() {
+        if (!cardDurationHint) return;
+        if (!validFromInput || !validUntilInput || !validFromInput.value || !validUntilInput.value) {
+            cardDurationHint.textContent = 'Duration: select valid from & valid upto';
+            return;
+        }
+        const start = new Date(validFromInput.value + 'T00:00:00');
+        const end = new Date(validUntilInput.value + 'T00:00:00');
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+            cardDurationHint.textContent = 'Duration: select valid from & valid upto';
+            return;
+        }
+        if (end < start) {
+            cardDurationHint.textContent = 'Duration: valid upto cannot be before valid from';
+            return;
+        }
+        const days = Math.round((end - start) / 86400000) + 1;
+        cardDurationHint.textContent = 'Duration: ' + days + (days === 1 ? ' day' : ' days');
+    }
+    if (validFromInput) validFromInput.addEventListener('change', updateCardDuration);
+    if (validUntilInput) validUntilInput.addEventListener('change', updateCardDuration);
+    updateCardDuration();
+
+    function applyCardTypeValidity(cardType) {
+        if (!validFromInput || !validUntilInput) return;
+        const type = String(cardType || '').toUpperCase();
+        let months = 0;
+        if (type === 'LIMITED') months = 1;
+        else if (type === 'PERMANENT') months = 6;
+        else return;
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        validFromInput.value = formatIsoDate(start);
+        validUntilInput.value = formatIsoDate(addMonths(start, months));
+        updateCardDuration();
+    }
+
+    if (cardTypeSelect) {
+        cardTypeSelect.addEventListener('change', () => {
+            applyCardTypeValidity(cardTypeSelect.value);
+        });
+        const hasExistingWorker = formEl ? formEl.dataset.existingWorker === 'true' : false;
+        if (!hasExistingWorker && validUntilInput && !validUntilInput.value && cardTypeSelect.value) {
+            applyCardTypeValidity(cardTypeSelect.value);
+        }
     }
 
     const stepPanels = [...document.querySelectorAll('.step-panel')];
@@ -628,6 +1004,15 @@
 
     function validatePanel(panel) {
         if (!panel || !validation) return { valid: true };
+        if (String(panel.dataset.step) === '2') {
+            const oisdError = getOisdError();
+            if (oisdError) {
+                syncOisdValidity();
+                setPanelMessage(panel, oisdError);
+                validation.focusField(oisdToInput || oisdFromInput);
+                return { valid: false };
+            }
+        }
         const result = validation.validate(panel);
         if (!result.valid) {
             setPanelMessage(panel, validation.describe(result));
@@ -718,18 +1103,40 @@
     const vendor = document.getElementById('vendorSelect');
     const isVendorUser = formEl ? formEl.dataset.isVendor === 'true' : false;
     const autoPartyId = formEl ? (formEl.dataset.autoPartyId || '') : '';
+    const trucksUrlTemplate = formEl ? (formEl.dataset.trucksUrlTemplate || '/portal/masters/parties/0/trucks/') : '/portal/masters/parties/0/trucks/';
+    let truckRequestSeq = 0;
+    let loadedTruckParty = truckSelect ? (truckSelect.dataset.loadedParty || '') : '';
 
     async function loadTrucksForParty(partyId, preselectTruckId) {
         if (!truckSelect) return;
+        if (!partyId) {
+            truckRequestSeq += 1;
+            loadedTruckParty = '';
+            truckSelect.innerHTML = '<option value="">Select</option>';
+            return;
+        }
+        if (
+            loadedTruckParty &&
+            String(loadedTruckParty) === String(partyId) &&
+            truckSelect.options.length > 1
+        ) {
+            if (preselectTruckId) truckSelect.value = String(preselectTruckId);
+            return;
+        }
+        const seq = ++truckRequestSeq;
+        loadedTruckParty = '';
         truckSelect.innerHTML = '<option value="">Select</option>';
-        if (!partyId) return;
         try {
-            const res = await fetch('/portal/masters/parties/' + encodeURIComponent(partyId) + '/trucks/', {
+            const url = trucksUrlTemplate.replace('/0/', '/' + encodeURIComponent(partyId) + '/');
+            const res = await fetch(url, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             });
             if (!res.ok) return;
             const data = await res.json();
+            if (seq !== truckRequestSeq) return;
+            if (party && party.value && String(party.value) !== String(partyId)) return;
             if (data.success && Array.isArray(data.trucks)) {
+                truckSelect.innerHTML = '<option value="">Select</option>';
                 data.trucks.forEach(t => {
                     const o = document.createElement('option');
                     o.value = t.id;
@@ -737,6 +1144,13 @@
                     if (preselectTruckId && String(t.id) === String(preselectTruckId)) o.selected = true;
                     truckSelect.appendChild(o);
                 });
+                loadedTruckParty = String(partyId);
+                if (!data.trucks.length) {
+                    const o = document.createElement('option');
+                    o.value = '';
+                    o.textContent = 'No TT registered for this party';
+                    truckSelect.appendChild(o);
+                }
             }
         } catch (_) {}
     }
@@ -744,8 +1158,13 @@
     function applyAutoParty() {
         if (!party) return;
         if (isVendorUser && autoPartyId) {
-            party.value = autoPartyId;
-            loadTrucksForParty(autoPartyId, null);
+            if (party.tagName === 'SELECT') {
+                if (!party.value) party.value = autoPartyId;
+                loadTrucksForParty(party.value, null);
+            } else {
+                party.value = autoPartyId;
+                loadTrucksForParty(autoPartyId, null);
+            }
         } else if (autoPartyId && !party.value) {
             party.value = autoPartyId;
             if (party.value === autoPartyId) {
@@ -760,13 +1179,15 @@
             'full_name', 'father_name', 'email', 'identity_mark', 'date_of_birth',
             'gender', 'blood_group', 'mobile', 'address', 'worker_type',
             'designation', 'joining_date', 'order_number', 'dl_number',
-            'issuing_rto', 'dl_valid_until'
+            'issuing_rto', 'dl_valid_until', 'hiv_test_status', 'hiv_test_date'
         ].forEach(f => setField(f, ''));
         if (workerIdInput) workerIdInput.value = '';
         if (currentCardGroup === 'driver-helper') setField('worker_type', 'DRIVER');
         else if (currentCardGroup === 'contract-worker') setField('worker_type', 'CONTRACT');
         applyAutoParty();
         syncDriverFields();
+        syncHivFields();
+        updateCardDuration();
     }
 
     let lastQueried = '';
@@ -832,8 +1253,18 @@
                 }
                 syncDriverFields();
                 if (isVendorUser && autoPartyId) {
-                    party.value = autoPartyId;
-                    await loadTrucksForParty(autoPartyId, wd.truck_id);
+                    let targetParty = party.tagName === 'SELECT' ? party.value : autoPartyId;
+                    if (
+                        wd.party_id &&
+                        party.tagName === 'SELECT' &&
+                        [...party.options].some(o => String(o.value) === String(wd.party_id))
+                    ) {
+                        party.value = wd.party_id;
+                        targetParty = wd.party_id;
+                    }
+                    if (!targetParty) targetParty = autoPartyId;
+                    if (party.tagName !== 'SELECT' || !party.value) party.value = targetParty;
+                    await loadTrucksForParty(targetParty, wd.truck_id);
                 } else if (wd.party_id) {
                     setField('party', wd.party_id);
                     await loadTrucksForParty(wd.party_id, wd.truck_id);
@@ -844,15 +1275,10 @@
                 if (wd.officer_id) setField('officer', wd.officer_id);
                 if (wd.card_type) {
                     setField('card_type', wd.card_type);
-                    if (topCardType) topCardType.value = wd.card_type;
                 }
-                const latestApplication = d.latest_application;
-                if (latestApplication) {
-                    if (latestApplication.pass_type) setField('pass_type', latestApplication.pass_type);
-                    if (latestApplication.purpose !== undefined && latestApplication.purpose !== null) {
-                        setField('purpose', latestApplication.purpose);
-                    }
-                }
+                syncHivFields();
+                syncOisdValidity();
+                updateCardDuration();
                 const latestPass = d.latest_pass;
                 if (latestPass && latestPass.pass_number) {
                     msg.textContent += ' Existing pass ' + latestPass.pass_number
@@ -918,21 +1344,6 @@
         });
     }
 
-    const toggle = document.getElementById('applyPassToggle');
-    const wrap = document.getElementById('passFieldsWrap');
-    function syncPassToggle() {
-        if (!toggle || !wrap) return;
-        const enabled = toggle.checked;
-        wrap.hidden = !enabled;
-        wrap.querySelectorAll('input, select, textarea').forEach(el => {
-            el.disabled = !enabled;
-        });
-    }
-    if (toggle) {
-        toggle.addEventListener('change', syncPassToggle);
-        syncPassToggle();
-    }
-
     if (formEl) {
         formEl.addEventListener('submit', function (event) {
             const hasWorkerId = workerIdInput && workerIdInput.value.trim();
@@ -956,6 +1367,16 @@
                 return;
             }
             if (!validation) return;
+            const oisdError = getOisdError();
+            if (oisdError) {
+                event.preventDefault();
+                clearPanelMessages();
+                goToStep(2);
+                syncOisdValidity();
+                setPanelMessage(getPanel(2), oisdError);
+                validation.focusField(oisdToInput || oisdFromInput);
+                return;
+            }
             const result = validation.validate(formEl, { includeHidden: true });
             if (result.valid) return;
             event.preventDefault();
@@ -967,6 +1388,32 @@
             setPanelMessage(activePanel, validation.describe(result));
             validation.focusField(result.first);
         });
+    }
+
+    const renewCheck = document.getElementById('id_renew_pass');
+    const renewFieldIds = [
+        'id_renew_pass_type',
+        'id_renew_start_date',
+        'id_renew_end_date',
+        'id_renew_officer'
+    ];
+    function syncRenewRequired() {
+        const enabled = !!(renewCheck && renewCheck.checked);
+        renewFieldIds.forEach((id) => {
+            const field = document.getElementById(id);
+            if (!field) return;
+            field.required = enabled;
+            if (enabled) {
+                field.dataset.required = 'true';
+            } else {
+                field.removeAttribute('data-required');
+                if (validation) validation.clearFieldState(field);
+            }
+        });
+    }
+    if (renewCheck) {
+        renewCheck.addEventListener('change', syncRenewRequired);
+        syncRenewRequired();
     }
 
     const resetBtn = document.getElementById('resetNewBtn');

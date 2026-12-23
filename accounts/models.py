@@ -115,6 +115,10 @@ class VendorProfile(models.Model):
 
     contact_person = models.CharField(max_length=160)
 
+    designation = models.CharField(max_length=120, blank=True, default="")
+
+    registration_number = models.CharField(max_length=100, blank=True, default="")
+
     mobile = models.CharField(
         max_length=10,
         validators=[

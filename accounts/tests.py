@@ -1312,13 +1312,18 @@ class PartyRegistrationFlowTests(TestCase):
         resp = client.get(reverse("register_vendor"))
         self.assertEqual(resp.status_code, 200)
         html = resp.content.decode()
-        self.assertIn("Select Party", html)
+        self.assertNotIn("Select Party", html)
+        self.assertIn("SAP Code", html)
         self.assertIn("Party Alpha", html)
         self.assertIn("SAP-P1", html)
         self.assertNotIn("Inactive Party", html)
         self.assertIn("partySapCode", html)
+        self.assertIn("partySapCodeList", html)
         self.assertIn("partyCategoryType", html)
         self.assertIn("partyName", html)
+        self.assertIn("name=\"designation\"", html)
+        self.assertIn("name=\"registration_number\"", html)
+        self.assertNotIn("supporting_documents", html)
         self.assertIn("Category One", html)
         self.assertIn("novalidate", html)
         self.assertIn("SafePassValidation", html)
@@ -1340,6 +1345,18 @@ class PartyRegistrationFlowTests(TestCase):
         self.assertEqual(profile.vendor_code, f"IOCL-KBP-V{profile.pk:05d}")
         self.assertIsNone(self.party.__class__.objects.get(pk=self.party.pk).vendor_id)
         self.assertEqual(Party.objects.count(), 2)  # seeded active + inactive only
+
+    def test_registration_saves_designation_and_registration_number(self):
+        client = Client()
+        data = self._register_data(email="details@example.com")
+        data["designation"] = "Site Supervisor"
+        data["registration_number"] = "REG-2026-001"
+        resp = client.post(reverse("register_vendor"), data)
+        self.assertEqual(resp.status_code, 302)
+
+        profile = User.objects.get(email="details@example.com").vendor_profile
+        self.assertEqual(profile.designation, "Site Supervisor")
+        self.assertEqual(profile.registration_number, "REG-2026-001")
 
     def test_multiple_user_ids_can_register_under_same_party(self):
         client = Client()

@@ -4,7 +4,6 @@ from django.contrib.auth import get_user_model, authenticate
 from django.core.exceptions import ValidationError
 from .models import ( 
     VendorProfile, 
-    VendorSupportingDocument,
     Operation,
     Party,
     TTMaster,
@@ -230,6 +229,18 @@ class VendorRegistrationForm(forms.Form):
         label="Authorised Contact Person",
         widget=forms.TextInput(attrs={"placeholder": "Enter contact person name"}),
     )
+    designation = forms.CharField(
+        max_length=120,
+        required=False,
+        label="Designation",
+        widget=forms.TextInput(attrs={"placeholder": "Enter designation"}),
+    )
+    registration_number = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Registration Number",
+        widget=forms.TextInput(attrs={"placeholder": "Enter registration number"}),
+    )
     email = forms.EmailField(
         label="Email",
         widget=forms.EmailInput(attrs={"placeholder": "Enter login email"}),
@@ -242,19 +253,6 @@ class VendorRegistrationForm(forms.Form):
             "inputmode": "numeric",
         }),
     )
-    supporting_documents = MultipleFileField(
-        required=False,
-        label="Supporting documents (upload or capture)",
-        widget=MultipleFileInput(attrs={
-            "accept": ".pdf,.jpg,.jpeg,.png,image/*",
-            "multiple": True,
-        }),
-        help_text=(
-            "Choose files from your device or use the camera option on a "
-            "supported mobile browser. Accepted: PDF, JPG, JPEG and PNG; "
-            "maximum 5 MB per file."
-        ),
-    )
     password1 = forms.CharField(
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
         label="Create password",
@@ -263,10 +261,6 @@ class VendorRegistrationForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
         label="Confirm password",
     )
-
-    MAX_DOCUMENT_SIZE = 5 * 1024 * 1024
-    MAX_DOCUMENT_COUNT = 10
-    ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -292,26 +286,6 @@ class VendorRegistrationForm(forms.Form):
             raise ValidationError("Enter a valid 10-digit Indian mobile number.")
         return value
 
-    def _validate_documents(self, files, field_name):
-        for uploaded_file in files:
-            extension = Path(uploaded_file.name).suffix.lower()
-            if extension not in self.ALLOWED_EXTENSIONS:
-                self.add_error(field_name, "Only PDF, JPG, JPEG and PNG files are accepted.")
-                break
-            if uploaded_file.size > self.MAX_DOCUMENT_SIZE:
-                self.add_error(field_name, f"Each document must be 5 MB or smaller: {uploaded_file.name}")
-                break
-        return files
-
-    def clean_supporting_documents(self):
-        files = self.cleaned_data.get("supporting_documents", [])
-        files = self._validate_documents(files, "supporting_documents")
-        if len(files) > self.MAX_DOCUMENT_COUNT:
-            raise ValidationError(
-                f"You can submit a maximum of {self.MAX_DOCUMENT_COUNT} supporting documents."
-            )
-        return files
-
     def clean(self):
         data = super().clean()
         if (
@@ -336,6 +310,8 @@ class VendorRegistrationForm(forms.Form):
             user=user,
             company_name=party.name,
             contact_person=data["contact_person"].strip(),
+            designation=(data.get("designation") or "").strip(),
+            registration_number=(data.get("registration_number") or "").strip(),
             mobile=data["mobile"],
             address=(party.address or "Indane LPG Bottling Plant, Karnal").strip(),
             company_type=VendorProfile.CompanyTypes.PROPRIETORSHIP,
@@ -344,13 +320,6 @@ class VendorRegistrationForm(forms.Form):
         profile.save(update_fields=["vendor_code"])
         # Link this user ID to the selected Party without creating a new party.
         profile.parties.add(party)
-
-        uploaded_files = data.get("supporting_documents", [])
-        for uploaded_file in uploaded_files:
-            VendorSupportingDocument.objects.create(
-                vendor=profile,
-                document=uploaded_file,
-            )
         return user
 
 

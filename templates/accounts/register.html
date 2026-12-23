@@ -29,30 +29,34 @@
 
                 <div class="ef-grid-2">
                     <div class="ef-field ef-span-2">
-                        <label for="{{ form.party.id_for_label }}">Select Party <span class="req">*</span></label>
-                        {{ form.party }}
-                        <small class="ef-hint-muted">Choose your existing Party Master record. Multiple user IDs can be registered under the same party.</small>
+                        <label for="partySapCode">SAP Code <span class="req">*</span></label>
+                        <input type="text" id="partySapCode" list="partySapCodeList"
+                               placeholder="Type or select SAP code"
+                               autocomplete="off" spellcheck="false" required>
+                        <datalist id="partySapCodeList">
+                            {% for party_id, info in party_data.items %}
+                                {% if info.sap_code %}
+                                    <option value="{{ info.sap_code }}">{{ info.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </datalist>
+                        <input type="hidden" name="party" id="{{ form.party.id_for_label }}"
+                               value="{{ form.party.value|default:'' }}">
+                        <small class="ef-hint-muted">Type a SAP Code or select one from the list to load the party details.</small>
                         {% for error in form.party.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
                     </div>
 
                     <div class="ef-field">
-                        <label for="partySapCode">SAP Code</label>
-                        <input type="text" id="partySapCode" readonly tabindex="-1"
-                               placeholder="Auto-filled after selecting party"
+                        <label for="partyName">Party Name</label>
+                        <input type="text" id="partyName" readonly tabindex="-1"
+                               placeholder="Auto-filled after entering SAP code"
                                aria-readonly="true">
                     </div>
 
                     <div class="ef-field">
                         <label for="partyCategoryType">Category Type</label>
                         <input type="text" id="partyCategoryType" readonly tabindex="-1"
-                               placeholder="Auto-filled after selecting party"
-                               aria-readonly="true">
-                    </div>
-
-                    <div class="ef-field ef-span-2">
-                        <label for="partyName">Party Name</label>
-                        <input type="text" id="partyName" readonly tabindex="-1"
-                               placeholder="Auto-filled after selecting party"
+                               placeholder="Auto-filled after entering SAP code"
                                aria-readonly="true">
                     </div>
                 </div>
@@ -68,6 +72,18 @@
                         <label for="{{ form.contact_person.id_for_label }}">Authorised Person <span class="req">*</span></label>
                         {{ form.contact_person }}
                         {% for error in form.contact_person.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.designation.id_for_label }}">Designation</label>
+                        {{ form.designation }}
+                        {% for error in form.designation.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                    </div>
+
+                    <div class="ef-field">
+                        <label for="{{ form.registration_number.id_for_label }}">Registration Number</label>
+                        {{ form.registration_number }}
+                        {% for error in form.registration_number.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
                     </div>
 
                     <div class="ef-field">
@@ -94,14 +110,6 @@
                         {% for error in form.password2.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
                     </div>
 
-                    <div class="ef-field ef-span-2">
-                        <label for="{{ form.supporting_documents.id_for_label }}">Supporting Documents</label>
-                        {{ form.supporting_documents }}
-                        {% if form.supporting_documents.help_text %}
-                            <small class="ef-hint-muted">{{ form.supporting_documents.help_text }}</small>
-                        {% endif %}
-                        {% for error in form.supporting_documents.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
-                    </div>
                 </div>
 
                 <div class="ef-actions-bar">
@@ -125,28 +133,60 @@
         partyData = {};
     }
 
-    var select = document.getElementById("{{ form.party.id_for_label }}");
+    var partyIdInput = document.getElementById("{{ form.party.id_for_label }}");
     var sapInput = document.getElementById("partySapCode");
     var categoryInput = document.getElementById("partyCategoryType");
     var nameInput = document.getElementById("partyName");
 
+    // Index parties by SAP code so the single input supports both typing and selection.
+    var partyIdBySap = {};
+    Object.keys(partyData).forEach(function (partyId) {
+        var code = (partyData[partyId].sap_code || "").trim().toUpperCase();
+        if (code) partyIdBySap[code] = partyId;
+    });
+
     function updatePartyDetails() {
-        var info = (select && partyData[select.value]) || {};
-        if (sapInput) sapInput.value = info.sap_code || "";
-        if (categoryInput) categoryInput.value = info.category || "";
+        var partyId = partyIdInput ? partyIdInput.value : "";
+        var info = partyData[partyId] || {};
         if (nameInput) nameInput.value = info.name || "";
+        if (categoryInput) categoryInput.value = info.category || "";
     }
 
-    if (select) {
-        select.addEventListener("change", updatePartyDetails);
+    function syncPartyFromSap() {
+        if (!partyIdInput) return;
+        var code = (sapInput ? sapInput.value : "").trim().toUpperCase();
+        partyIdInput.value = partyIdBySap[code] || "";
+        updatePartyDetails();
     }
-    updatePartyDetails();
+
+    function syncSapFromParty() {
+        if (!sapInput || !partyIdInput) return;
+        var info = partyData[partyIdInput.value] || {};
+        sapInput.value = info.sap_code || "";
+        updatePartyDetails();
+    }
+
+    if (sapInput) {
+        sapInput.addEventListener("input", syncPartyFromSap);
+        sapInput.addEventListener("change", syncPartyFromSap);
+    }
+    syncSapFromParty();
 
     var formEl = document.getElementById("partyRegisterForm");
     var errorBox = document.getElementById("registerFormError");
     var validation = window.SafePassValidation;
     if (formEl) {
         formEl.addEventListener("submit", function (event) {
+            if (partyIdInput && !partyIdInput.value) {
+                event.preventDefault();
+                var message = "Enter or select a valid SAP Code.";
+                if (errorBox) {
+                    errorBox.textContent = message;
+                    errorBox.hidden = false;
+                }
+                if (sapInput) sapInput.focus();
+                return;
+            }
             if (!validation) return;
             var result = validation.validate(formEl);
             if (result.valid) {

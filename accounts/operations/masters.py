@@ -12,9 +12,11 @@ from ..decorators import role_required
 from ..forms import (
     EntityMasterForm,
     PartyForm,
+    PartyUserCreateForm,
     TTMasterForm,
     VendorPartySelectionForm,
     VendorRegistrationForm,
+    build_party_lookup,
 )
 from ..models import (
     EmployeeProfile,
@@ -44,8 +46,20 @@ def _normalize_mobile(raw_phone):
 
 
 def _sync_all_vendors_into_party_table():
-    """Ensure every VendorProfile (including newly registered pending ones) has a Party row."""
-    for vp in VendorProfile.objects.select_related("user").all():
+    """Ensure every standalone VendorProfile has a Party row.
+
+    Vendors already linked to a Party through VendorProfile.parties (the
+    party-based registration / multiple-user flow) are skipped so no duplicate
+    Party row is created for them.
+    """
+    vendors = (
+        VendorProfile.objects.select_related("user")
+        .prefetch_related("parties")
+        .all()
+    )
+    for vp in vendors:
+        if vp.parties.exists():
+            continue
         email = (vp.user.email if vp.user else "") or ""
         party, created = Party.objects.get_or_create(
             vendor=vp,
@@ -347,11 +361,22 @@ def party_detail(request, party_id):
     ).order_by("-created_at")
     if request.user.role == User.Roles.VENDOR:
         assignments = assignments.filter(worker__vendor=_vendor(request))
+
+    linked_users = Q(parties=party)
+    if party.vendor_id:
+        linked_users |= Q(pk=party.vendor_id)
+    party_users = (
+        VendorProfile.objects.filter(linked_users)
+        .select_related("user")
+        .distinct()
+        .order_by("-created_at")
+    )
     return render(
         request,
         "accounts/masters/party_detail.html",
         {
             "party": party,
+            "party_users": party_users,
             "assignments": assignments,
             "drivers": assignments.filter(
                 worker__worker_type__in=[
@@ -492,16 +517,15 @@ def tt_toggle(request, tt_id):
 @role_required(User.Roles.ADMIN)
 def entity_list(request):
     qs = EntityMaster.objects.all()
-    category = request.GET.get("category", "")
-    if category:
-        qs = qs.filter(category=category)
+    q = request.GET.get("q", "").strip()
+    if q:
+        qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q))
     return render(
         request,
         "accounts/masters/entity_list.html",
         {
             "entities": qs,
-            "categories": EntityMaster.Categories.choices,
-            "selected_category": category,
+            "q": q,
         },
     )
 
@@ -564,6 +588,7 @@ def admin_vendor_create(request):
     form = VendorRegistrationForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
+            party = form.cleaned_data["party"]
             user = form.save()
             vendor = user.vendor_profile
             vendor.status = VendorProfile.Status.ACTIVE
@@ -579,20 +604,9 @@ def admin_vendor_create(request):
                     "updated_at",
                 ]
             )
-            Party.objects.get_or_create(
-                vendor=vendor,
-                defaults={
-                    "category_type": Party.Categories.OTHER,
-                    "origin_source": Party.Sources.PARTY_MASTER,
-                    "name": vendor.company_name,
-                    "email": user.email,
-                    "phone": vendor.mobile,
-                    "party_type": Party.PartyTypes.CONTRACTOR,
-                    "address": vendor.address,
-                    "is_active": True,
-                    "created_by": request.user,
-                },
-            )
+            if not party.vendor_id:
+                party.vendor = vendor
+                party.save(update_fields=["vendor", "updated_at"])
             VendorReview.objects.create(
                 vendor=vendor,
                 reviewed_by=request.user,
@@ -602,10 +616,38 @@ def admin_vendor_create(request):
                 new_status=VendorProfile.Status.ACTIVE,
             )
         messages.success(
-            request, f"Vendor {vendor.company_name} created and activated."
+            request,
+            f"User ID {user.email} created and activated under {party.name}.",
         )
         return redirect("admin_vendor_detail", vendor_id=vendor.pk)
-    return render(request, "accounts/admin_vendor_create.html", {"form": form})
+    party_data = build_party_lookup(form.fields["party"].queryset)
+    return render(
+        request,
+        "accounts/admin_vendor_create.html",
+        {"form": form, "party_data": party_data},
+    )
+
+
+@login_required
+@role_required(User.Roles.ADMIN)
+def party_add_user(request, party_id):
+    """Admin: add an additional active Vendor user ID under a Party."""
+    party = get_object_or_404(Party, pk=party_id)
+    form = PartyUserCreateForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            user = form.save(party=party, created_by=request.user)
+        messages.success(
+            request,
+            f"User ID {user.email} created under {party.name} "
+            f"(Vendor Code: {user.vendor_profile.vendor_code}).",
+        )
+        return redirect("party_detail", party_id=party.pk)
+    return render(
+        request,
+        "accounts/masters/party_add_user.html",
+        {"party": party, "form": form},
+    )
 
 
 @login_required

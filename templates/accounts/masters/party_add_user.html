@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Add User ID - {{ party.name }} | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page narrow-page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">PARTY MASTER / ADD USER ID</span>
+            <h1>Add User ID under {{ party.name }}</h1>
+            <p>
+                The new vendor login is activated immediately and linked to this party.
+                {% if party.sap_code %}SAP Code: <strong>{{ party.sap_code }}</strong>{% endif %}
+            </p>
+        </div>
+        <a class="btn-light" href="{% url 'party_detail' party.pk %}">← Back to Party</a>
+    </div>
+
+    <form method="post" class="panel form-panel" id="partyAddUserForm" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="form-errors">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="form-errors" id="partyAddUserError" data-step-error hidden></div>
+
+        <div class="form-grid">
+            {% for field in form %}
+            <div class="form-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required">*</span>{% endif %}</label>
+                {{ field }}
+                {% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}
+                {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="form-actions">
+            <button class="btn-primary" type="submit">Create User ID</button>
+            <a class="btn-light" href="{% url 'party_detail' party.pk %}">Cancel</a>
+        </div>
+    </form>
+</section>
+
+<script>
+(function () {
+    var formEl = document.getElementById("partyAddUserForm");
+    var errorBox = document.getElementById("partyAddUserError");
+    var validation = window.SafePassValidation;
+    if (formEl && validation) {
+        formEl.addEventListener("submit", function (event) {
+            var result = validation.validate(formEl);
+            if (result.valid) {
+                if (errorBox) validation.showMessage(errorBox, "");
+                return;
+            }
+            event.preventDefault();
+            if (errorBox) validation.showMessage(errorBox, validation.describe(result));
+            validation.focusField(result.first);
+        });
+    }
+})();
+</script>
+{% endblock %}

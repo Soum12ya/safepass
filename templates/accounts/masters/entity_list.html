@@ -6,18 +6,20 @@
         <div>
             <span class="eyebrow">MASTER MANAGEMENT</span>
             <h1>Entity Master</h1>
-            <p>Configure dropdown values used in worker and pass forms.</p>
+            <p>Manage Entity SAP codes and names.</p>
         </div>
+        <a class="btn-primary" href="{% url 'entity_add' %}">＋ Create Entity</a>
     </div>
 
     <form class="filter-bar" method="get">
-        <select name="category">
-            <option value="">All categories</option>
-            {% for value,label in categories %}
-                <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-        <button class="btn-primary">Filter</button>
+        <input type="text"
+               name="q"
+               value="{{ q }}"
+               placeholder="Search SAP Code or Name">
+        <button class="btn-primary">Search</button>
+        {% if q %}
+            <a class="btn-light" href="{% url 'entity_list' %}">Clear</a>
+        {% endif %}
     </form>
 
     <div class="panel">
@@ -25,11 +27,8 @@
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Category</th>
+                        <th>SAP Code</th>
                         <th>Name</th>
-                        <th>Code</th>
-                        <th>Description</th>
-                        <th>Order</th>
                         <th>Status</th>
                         <th>Action</th>
                     </tr>
@@ -37,11 +36,8 @@
                 <tbody>
                     {% for e in entities %}
                     <tr>
-                        <td>{{ e.get_category_display }}</td>
-                        <td><b>{{ e.name }}</b></td>
                         <td>{{ e.code|default:'—' }}</td>
-                        <td>{{ e.description|default:'—' }}</td>
-                        <td>{{ e.display_order }}</td>
+                        <td><b>{{ e.name }}</b></td>
                         <td>
                             <span class="status-pill {% if e.is_active %}active{% else %}inactive{% endif %}">
                                 {% if e.is_active %}Active{% else %}Inactive{% endif %}
@@ -57,7 +53,9 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="empty-state">No entity options found.</td>
+                        <td colspan="4" class="empty-state">
+                            {% if q %}No entities match "{{ q }}".{% else %}No entity options found.{% endif %}
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

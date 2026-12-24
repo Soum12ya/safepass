@@ -4,7 +4,6 @@ from django.contrib.auth import get_user_model, authenticate
 from django.core.exceptions import ValidationError
 from .models import ( 
     VendorProfile, 
-    VendorSupportingDocument,
     Operation,
     Party,
     TTMaster,
@@ -22,6 +21,7 @@ from .models import (
 from pathlib import Path
 from django.db import transaction, models
 from django.utils import timezone
+from .aadhaar_tokens import normalize_token as normalize_aadhaar_token
 
 
 def validate_upload(uploaded_file):
@@ -198,59 +198,60 @@ class MultipleFileField(forms.FileField):
         ]
 
 
-class VendorRegistrationForm(forms.Form):
-    company_name = forms.CharField(max_length=200, label="Company / Contractor name")
-    contact_person = forms.CharField(max_length=160, label="Authorised contact person")
-    email = forms.EmailField(label="Business email")
-    mobile = forms.CharField(max_length=10, label="Mobile number")
-    address = forms.CharField(
-        label="Registered address",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
-    gst_number = forms.CharField(max_length=15, required=False, label="GST number (if applicable)")
-    pan_number = forms.CharField(max_length=10, required=False, label="PAN number (if applicable)")
-    company_type = forms.ChoiceField(
-        choices=VendorProfile.CompanyTypes.choices,
-        label="Business constitution",
-    )
-    aadhaar_number = forms.CharField(
-        min_length=12,
-        max_length=12,
-        required=True,
-        label="Aadhaar number",
-        widget=forms.TextInput(attrs={
-            "placeholder": "Enter 12-digit Aadhaar number",
-            "inputmode": "numeric",
-            "maxlength": "12",
-            "autocomplete": "off",
-        }),
-        help_text="Mandatory. Visible only to authorised Admin users.",
-    )
-    operations_description = forms.CharField(
-        required=True,
-        label="Operations your company has worked on",
-        widget=forms.Textarea(attrs={
-            "rows": 5,
-            "placeholder": (
-                "Describe the operations your company has performed and "
-                "the corresponding work details. Example: Electrical "
-                "maintenance – industrial wiring, panel installation and repair."
+def build_party_lookup(parties):
+    """Return JSON-friendly party details used by registration auto-fill."""
+    lookup = {}
+    for party in parties:
+        lookup[str(party.pk)] = {
+            "name": party.name or "",
+            "sap_code": party.sap_code or "",
+            "category": (
+                party.category_entity.name
+                if party.category_entity_id
+                else party.get_category_type_display()
             ),
-        }),
-        help_text="Describe your company's work experience and services.",
+            "address": party.address or "",
+        }
+    return lookup
+
+
+class VendorRegistrationForm(forms.Form):
+    """Register a user ID under an existing Party Master party."""
+
+    party = forms.ModelChoiceField(
+        queryset=Party.objects.none(),
+        label="Select Party",
+        empty_label="Select party",
+        widget=forms.Select(attrs={"required": "required"}),
     )
-    supporting_documents = MultipleFileField(
+    contact_person = forms.CharField(
+        max_length=160,
+        label="Authorised Contact Person",
+        widget=forms.TextInput(attrs={"placeholder": "Enter contact person name"}),
+    )
+    designation = forms.CharField(
+        max_length=120,
         required=False,
-        label="Supporting documents (upload or capture)",
-        widget=MultipleFileInput(attrs={
-            "accept": ".pdf,.jpg,.jpeg,.png,image/*",
-            "multiple": True,
+        label="Designation",
+        widget=forms.TextInput(attrs={"placeholder": "Enter designation"}),
+    )
+    registration_number = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Registration Number",
+        widget=forms.TextInput(attrs={"placeholder": "Enter registration number"}),
+    )
+    email = forms.EmailField(
+        label="Email",
+        widget=forms.EmailInput(attrs={"placeholder": "Enter login email"}),
+    )
+    mobile = forms.CharField(
+        max_length=10,
+        label="Mobile number",
+        widget=forms.TextInput(attrs={
+            "placeholder": "10-digit mobile number",
+            "inputmode": "numeric",
         }),
-        help_text=(
-            "Choose files from your device or use the camera option on a "
-            "supported mobile browser. Accepted: PDF, JPG, JPEG and PNG; "
-            "maximum 5 MB per file."
-        ),
     )
     password1 = forms.CharField(
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
@@ -261,9 +262,17 @@ class VendorRegistrationForm(forms.Form):
         label="Confirm password",
     )
 
-    MAX_DOCUMENT_SIZE = 5 * 1024 * 1024
-    MAX_DOCUMENT_COUNT = 10
-    ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        party_field = self.fields["party"]
+        party_field.queryset = (
+            Party.objects.filter(is_active=True)
+            .select_related("category_entity")
+            .order_by("name")
+        )
+        party_field.label_from_instance = (
+            lambda obj: f"{obj.name} ({obj.sap_code})" if obj.sap_code else obj.name
+        )
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -276,47 +285,6 @@ class VendorRegistrationForm(forms.Form):
         if not value.isdigit() or len(value) != 10 or value[0] not in "6789":
             raise ValidationError("Enter a valid 10-digit Indian mobile number.")
         return value
-
-    def clean_gst_number(self):
-        return self.cleaned_data.get("gst_number", "").strip().upper()
-
-    def clean_pan_number(self):
-        value = self.cleaned_data.get("pan_number", "").strip().upper()
-        if value and len(value) != 10:
-            raise ValidationError("PAN should contain 10 characters.")
-        return value
-
-    def clean_aadhaar_number(self):
-        value = self.cleaned_data.get("aadhaar_number", "").strip()
-        if not value.isascii() or not value.isdigit() or len(value) != 12:
-            raise ValidationError("Enter a valid 12-digit Aadhaar number.")
-        return value
-
-    def clean_operations_description(self):
-        value = self.cleaned_data.get("operations_description", "").strip()
-        if not value:
-            raise ValidationError("Please describe the operations your company has worked on.")
-        return value
-
-    def _validate_documents(self, files, field_name):
-        for uploaded_file in files:
-            extension = Path(uploaded_file.name).suffix.lower()
-            if extension not in self.ALLOWED_EXTENSIONS:
-                self.add_error(field_name, "Only PDF, JPG, JPEG and PNG files are accepted.")
-                break
-            if uploaded_file.size > self.MAX_DOCUMENT_SIZE:
-                self.add_error(field_name, f"Each document must be 5 MB or smaller: {uploaded_file.name}")
-                break
-        return files
-
-    def clean_supporting_documents(self):
-        files = self.cleaned_data.get("supporting_documents", [])
-        files = self._validate_documents(files, "supporting_documents")
-        if len(files) > self.MAX_DOCUMENT_COUNT:
-            raise ValidationError(
-                f"You can submit a maximum of {self.MAX_DOCUMENT_COUNT} supporting documents."
-            )
-        return files
 
     def clean(self):
         data = super().clean()
@@ -331,6 +299,7 @@ class VendorRegistrationForm(forms.Form):
     @transaction.atomic
     def save(self):
         data = self.cleaned_data
+        party = data["party"]
         user = User.objects.create_user(
             email=data["email"],
             password=data["password1"],
@@ -339,32 +308,82 @@ class VendorRegistrationForm(forms.Form):
         )
         profile = VendorProfile.objects.create(
             user=user,
-            company_name=data["company_name"].strip(),
+            company_name=party.name,
             contact_person=data["contact_person"].strip(),
+            designation=(data.get("designation") or "").strip(),
+            registration_number=(data.get("registration_number") or "").strip(),
             mobile=data["mobile"],
-            address=data["address"].strip(),
-            gst_number=data.get("gst_number", ""),
-            pan_number=data.get("pan_number", ""),
-            company_type=data["company_type"],
-            operations_description=data["operations_description"],
+            address=(party.address or "Indane LPG Bottling Plant, Karnal").strip(),
+            company_type=VendorProfile.CompanyTypes.PROPRIETORSHIP,
         )
-        # Encrypt Aadhaar immediately; do not persist the legacy plaintext field.
-        profile.set_aadhaar_number(data["aadhaar_number"])
         profile.vendor_code = f"IOCL-KBP-V{profile.pk:05d}"
-        profile.save(update_fields=[
-            "vendor_code",
-            "aadhaar_number",
-            "aadhaar_encrypted",
-            "aadhaar_last4",
-            "aadhaar_lookup_hash",
-        ])
+        profile.save(update_fields=["vendor_code"])
+        # Link this user ID to the selected Party without creating a new party.
+        profile.parties.add(party)
+        return user
 
-        uploaded_files = data.get("supporting_documents", [])
-        for uploaded_file in uploaded_files:
-            VendorSupportingDocument.objects.create(
-                vendor=profile,
-                document=uploaded_file,
-            )
+
+class PartyUserCreateForm(forms.Form):
+    """Admin: create an additional Vendor user ID under a Party."""
+
+    full_name = forms.CharField(
+        max_length=160,
+        label="Contact Person Name",
+        widget=forms.TextInput(attrs={"placeholder": "Enter contact person name"}),
+    )
+    email = forms.EmailField(
+        label="Email",
+        widget=forms.EmailInput(attrs={"placeholder": "Enter login email"}),
+    )
+    mobile = forms.CharField(
+        max_length=10,
+        label="Mobile Number",
+        widget=forms.TextInput(attrs={
+            "placeholder": "10-digit mobile number",
+            "inputmode": "numeric",
+        }),
+    )
+    password = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise ValidationError("An account with this email already exists.")
+        return email
+
+    def clean_mobile(self):
+        value = self.cleaned_data["mobile"].strip()
+        if not value.isdigit() or len(value) != 10 or value[0] not in "6789":
+            raise ValidationError("Enter a valid 10-digit Indian mobile number.")
+        return value
+
+    @transaction.atomic
+    def save(self, party, created_by=None):
+        data = self.cleaned_data
+        user = User.objects.create_user(
+            email=data["email"],
+            password=data["password"],
+            full_name=data["full_name"].strip(),
+            role=User.Roles.VENDOR,
+        )
+        profile = VendorProfile.objects.create(
+            user=user,
+            company_name=party.name,
+            contact_person=data["full_name"].strip(),
+            mobile=data["mobile"],
+            address=(party.address or "Indane LPG Bottling Plant, Karnal").strip(),
+            company_type=VendorProfile.CompanyTypes.PROPRIETORSHIP,
+            status=VendorProfile.Status.ACTIVE,
+            reviewed_by=created_by,
+            reviewed_at=timezone.now(),
+            review_remarks="User ID created under Party Master.",
+        )
+        profile.vendor_code = f"IOCL-KBP-V{profile.pk:05d}"
+        profile.save(update_fields=["vendor_code"])
+        profile.parties.add(party)
         return user
 
 
@@ -494,7 +513,11 @@ class WorkerForm(forms.ModelForm):
             "maxlength": "12",
             "autocomplete": "off",
         }),
-        help_text="Aadhaar is encrypted before it is saved.",
+        help_text="Aadhaar is encrypted in your browser before it is saved.",
+    )
+    aadhaar_encrypted = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(attrs={"autocomplete": "off"}),
     )
 
     skill_entity = forms.ModelChoiceField(
@@ -525,6 +548,7 @@ class WorkerForm(forms.ModelForm):
             "address",
             "worker_type",
             "designation",
+            "skill_category",
             "joining_date",
             "emergency_contact_name",
             "emergency_contact_mobile",
@@ -571,6 +595,7 @@ class WorkerForm(forms.ModelForm):
         # Keep legacy fields available for compatibility with existing records.
         # A selected master value is copied into these fields during save().
         self.fields["worker_type"].required = True
+        self.fields["father_name"].required = True
         self.fields["designation"].required = True
 
         self.fields["photo"].required = not bool(
@@ -601,13 +626,33 @@ class WorkerForm(forms.ModelForm):
 
     def clean_aadhaar_number(self):
         aadhaar = (self.cleaned_data.get("aadhaar_number") or "").strip()
-        if not aadhaar:
-            if self.instance and self.instance.pk and self.instance.aadhaar_encrypted:
-                return ""
-            raise ValidationError("Aadhaar Card Number is mandatory.")
-        if not aadhaar.isascii() or not aadhaar.isdigit() or len(aadhaar) != 12:
+        if aadhaar and (
+            not aadhaar.isascii() or not aadhaar.isdigit() or len(aadhaar) != 12
+        ):
             raise ValidationError("Enter a valid 12-digit Aadhaar number.")
         return aadhaar
+
+    def clean(self):
+        cleaned = super().clean()
+        token = (cleaned.get("aadhaar_encrypted") or "").strip()
+        plain = (cleaned.get("aadhaar_number") or "").strip()
+        has_existing = bool(
+            self.instance and self.instance.pk and self.instance.aadhaar_encrypted
+        )
+
+        if token:
+            try:
+                cleaned["aadhaar_encrypted"] = normalize_aadhaar_token(token)
+            except ValueError as exc:
+                self.add_error("aadhaar_encrypted", str(exc))
+        elif plain:
+            self.add_error(
+                "aadhaar_number",
+                "Aadhaar encryption failed in the browser. Enable JavaScript and try again.",
+            )
+        elif not has_existing:
+            self.add_error("aadhaar_number", "Aadhaar Card Number is mandatory.")
+        return cleaned
 
     def clean_mobile(self):
         mobile = self.cleaned_data["mobile"].strip()
@@ -631,20 +676,33 @@ class WorkerForm(forms.ModelForm):
         return dob
 
     def save(self, commit=True):
+        old_skill_category = self.initial.get("skill_category")
+        old_designation = self.initial.get("designation")
+        old_skill_entity = self.initial.get("skill_entity")
+        old_designation_entity = self.initial.get("designation_entity")
         worker = super().save(commit=False)
-        aadhaar = self.cleaned_data.get("aadhaar_number")
+        aadhaar_token = self.cleaned_data.get("aadhaar_encrypted")
         skill = self.cleaned_data.get("skill_entity")
         designation_entity = self.cleaned_data.get("designation_entity")
 
-        if aadhaar:
-            worker.set_aadhaar_number(aadhaar)
+        if aadhaar_token:
+            worker.set_aadhaar_token(aadhaar_token)
 
-        worker.skill_entity = skill
-        worker.designation_entity = designation_entity
         if skill:
+            worker.skill_entity = skill
             worker.skill_category = skill.name
+        elif self.cleaned_data.get("skill_category") == old_skill_category:
+            worker.skill_entity_id = old_skill_entity
+        else:
+            worker.skill_entity = None
+
         if designation_entity:
+            worker.designation_entity = designation_entity
             worker.designation = designation_entity.name
+        elif self.cleaned_data.get("designation") == old_designation:
+            worker.designation_entity_id = old_designation_entity
+        else:
+            worker.designation_entity = None
 
         if commit:
             worker.save()
@@ -1167,7 +1225,7 @@ class PartyForm(forms.ModelForm):
     class Meta:
         model = Party
         fields = [
-            "category_type",
+            "category_entity",
             "sap_code",
             "name",
             "email",
@@ -1176,12 +1234,41 @@ class PartyForm(forms.ModelForm):
             "address",
             "is_active",
         ]
+        labels = {
+            "category_entity": "Category Type",
+        }
         widgets = {
             "address": forms.Textarea(attrs={"rows": 3}),
             "sap_code": forms.TextInput(attrs={"placeholder": "Enter SAP code"}),
             "name": forms.TextInput(attrs={"placeholder": "Enter party / contractor name"}),
             "phone": forms.TextInput(attrs={"placeholder": "Contact number"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category_entity"].queryset = EntityMaster.objects.filter(
+            is_active=True,
+            category=EntityMaster.Categories.OTHER,
+        ).order_by("name")
+        category_field = self.fields["category_entity"]
+        category_field.empty_label = "Select category type"
+        category_field.required = False
+        category_field.help_text = (
+            "Options come from Masters > Entity (SAP Code and Name)."
+        )
+        category_field.label_from_instance = (
+            lambda obj: f"{obj.code} - {obj.name}" if obj.code else obj.name
+        )
+        # The legacy category_type column is still required by the database.
+        # New parties created from this form default to "Other".
+        if not self.instance.pk and not self.instance.category_type:
+            self.instance.category_type = Party.Categories.OTHER
+
+    def save(self, commit=True):
+        self.instance.category_type = (
+            self.instance.category_type or Party.Categories.OTHER
+        )
+        return super().save(commit=commit)
 
     def clean_sap_code(self):
         value = (self.cleaned_data.get("sap_code") or "").strip().upper()
@@ -1259,33 +1346,43 @@ class TTMasterForm(forms.ModelForm):
 
 
 class EntityMasterForm(forms.ModelForm):
-    """Admin-managed options for worker type, designation, skill and card type."""
+    """Simple Entity master with SAP code and name only."""
 
     class Meta:
         model = EntityMaster
         fields = [
-            "category",
-            "name",
             "code",
-            "description",
-            "display_order",
-            "is_active",
+            "name",
         ]
-        widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "Enter option name"}),
-            "description": forms.TextInput(attrs={"placeholder": "Optional description"}),
+        labels = {
+            "code": "SAP Code",
+            "name": "Name",
         }
+        widgets = {
+            "code": forms.TextInput(attrs={"placeholder": "Enter SAP code"}),
+            "name": forms.TextInput(attrs={"placeholder": "Enter entity name"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            # The category column is still required by the database and by
+            # existing worker dropdowns; new simple entities use "Other".
+            self.instance.category = EntityMaster.Categories.OTHER
+        self.fields["code"].required = True
+        self.fields["name"].required = True
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
+        category = self.instance.category or EntityMaster.Categories.OTHER
         qs = EntityMaster.objects.filter(
-            category=self.data.get("category", self.instance.category if self.instance.pk else ""),
+            category=category,
             name__iexact=name,
         )
         if self.instance and self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise ValidationError("This option already exists in the selected category.")
+            raise ValidationError("This entity already exists.")
         return name
 
 

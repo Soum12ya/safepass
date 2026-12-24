@@ -96,26 +96,52 @@
                         <input type="text" readonly value="{{ worker.joining_date|date:'d-m-Y'|default:'—' }}">
                     </div>
 
-                    {% with latest=worker.assignments.all|first %}
-                        {% if worker.worker_type == 'DRIVER' or worker.worker_type == 'BOTH' or latest.dl_number %}
-                            <div class="ef-field">
-                                <label>DL Number</label>
-                                <input type="text" readonly value="{{ latest.dl_number|default:'—' }}">
-                            </div>
-                            <div class="ef-field">
-                                <label>Issuing RTO</label>
-                                <input type="text" readonly value="{{ latest.issuing_rto|default:'—' }}">
-                            </div>
-                            <div class="ef-field">
-                                <label>DL Validity</label>
-                                <input type="text" readonly value="{{ latest.dl_valid_until|date:'d-m-Y'|default:'—' }}">
-                            </div>
-                            <div class="ef-field">
-                                <label>Assigned TT / Truck</label>
-                                <input type="text" readonly value="{% if latest.truck %}{{ latest.truck.tt_number }}{% else %}{{ latest.truck_number|default:'—' }}{% endif %}">
-                            </div>
-                        {% endif %}
-                    {% endwith %}
+                    {% if worker.worker_type == 'DRIVER' or worker.worker_type == 'BOTH' or latest_licence %}
+                        <div class="ef-field">
+                            <label>DL Number</label>
+                            <input type="text" readonly value="{% if latest_licence %}{{ latest_licence.licence_number }}{% else %}—{% endif %}">
+                        </div>
+                        <div class="ef-field">
+                            <label>Issuing RTO</label>
+                            <input type="text" readonly value="{% if latest_licence and latest_licence.issuing_rto %}{{ latest_licence.issuing_rto }}{% else %}—{% endif %}">
+                        </div>
+                        <div class="ef-field">
+                            <label>DL Validity</label>
+                            <input type="text" readonly value="{% if latest_licence and latest_licence.valid_until %}{{ latest_licence.valid_until|date:'d-m-Y' }}{% else %}—{% endif %}">
+                        </div>
+                        <div class="ef-field">
+                            <label>Assigned TT / Truck</label>
+                            <input type="text" readonly value="{% if latest_assignment and latest_assignment.truck %}{{ latest_assignment.truck.tt_number }}{% elif latest_assignment %}{{ latest_assignment.truck_number|default:'—' }}{% else %}—{% endif %}">
+                        </div>
+                    {% endif %}
+                    <div class="ef-field">
+                        <label>Party</label>
+                        <input type="text" readonly value="{% if latest_assignment and latest_assignment.party %}{{ latest_assignment.party.name }}{% elif latest_assignment %}{{ latest_assignment.party_name|default:'—' }}{% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Order No</label>
+                        <input type="text" readonly value="{% if latest_assignment and latest_assignment.order_number %}{{ latest_assignment.order_number }}{% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Card Type</label>
+                        <input type="text" readonly value="{% if latest_assignment %}{{ latest_assignment.get_card_type_display }}{% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Card Valid From / To</label>
+                        <input type="text" readonly value="{% if latest_assignment %}{{ latest_assignment.valid_from|date:'d-m-Y'|default:'—' }} – {{ latest_assignment.valid_until|date:'d-m-Y'|default:'—' }}{% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Officer Incharge</label>
+                        <input type="text" readonly value="{% if latest_assignment and latest_assignment.officer_in_charge %}{{ latest_assignment.officer_in_charge.user.full_name }}{% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Police Verification</label>
+                        <input type="text" readonly value="{% if latest_verification %}{{ latest_verification.get_status_display }}{% if latest_verification.police_station %} ({{ latest_verification.police_station }}){% endif %}{% else %}—{% endif %}">
+                    </div>
+                    <div class="ef-field">
+                        <label>Medical / HIV</label>
+                        <input type="text" readonly value="{% if latest_medical %}{{ latest_medical.get_hiv_test_status_display }}{% if latest_medical.eyesight_result %} · Eye {{ latest_medical.eyesight_result }}{% endif %}{% else %}—{% endif %}">
+                    </div>
 
                     <div class="ef-field ef-span-4">
                         <label>Residential Address</label>
@@ -216,13 +242,13 @@
                                 <td>{{ app.requested_start_date|date:"d M Y" }} – {{ app.requested_end_date|date:"d M Y" }}</td>
                                 <td>{{ app.get_status_display }}</td>
                                 <td>
-                                    {% if app.issued_pass %}
-                                        <a href="{% url 'gate_pass_pdf' app.issued_pass.pk %}"
+                                    {% if app.effective_pass %}
+                                        <a href="{% url 'gate_pass_pdf' app.effective_pass.pk %}"
                                            target="_blank"
                                            rel="noopener noreferrer"
                                            class="ef-doc-btn"
                                            style="background:#15803d;">
-                                            🖨 View Pass PDF
+                                            🖨 View / Print Pass
                                         </a>
                                     {% else %}
                                         <span style="color:#94a3b8;font-size:11px;font-weight:700;">Not Issued Yet</span>

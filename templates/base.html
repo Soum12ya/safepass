@@ -53,7 +53,7 @@
     body.admin-shell-body .mobile-app-header {
         position: sticky !important;
         top: 0 !important;
-        z-index: 9999 !important;
+        z-index: 1000 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
@@ -161,11 +161,6 @@
         font-size: 14px !important;
         font-weight: 700 !important;
         cursor: pointer !important;
-    }
-    body.admin-shell-body .admin-sidebar {
-        display: none !important;
-        width: 0 !important;
-        min-width: 0 !important;
     }
     body.admin-shell-body .main-content.admin-main,
     body.admin-shell-body .admin-main,
@@ -323,6 +318,8 @@
 
     {% block extra_meta %}{% endblock %}
     {% block extra_css %}{% endblock %}
+    <script src="{% url 'aadhaar_crypto_js' %}?v=2"></script>
+    <script src="{% url 'form_validation_js' %}?v=2"></script>
 </head>
 
 <body
@@ -367,6 +364,15 @@
             <div class="admin-layout">
 
                 <header class="mobile-app-header">
+                    <button type="button"
+                            class="mobile-menu-trigger"
+                            id="mobileSidebarTrigger"
+                            aria-label="Open navigation menu"
+                            aria-expanded="false"
+                            aria-controls="adminSidebar">
+                        <span aria-hidden="true">☰</span>
+                    </button>
+
                     {% if user.is_superuser or user.role == 'ADMIN' %}
                         <a href="{% url 'admin_dashboard' %}" class="mobile-brand">
                     {% elif user.role == 'EMPLOYEE' %}
@@ -397,7 +403,14 @@
                     </div>
                 </header>
 
-                <aside class="admin-sidebar">
+                <aside class="admin-sidebar" id="adminSidebar">
+                    <button type="button"
+                            class="mobile-sidebar-close"
+                            id="mobileSidebarClose"
+                            aria-label="Close navigation menu">
+                        <span aria-hidden="true">✕</span>
+                    </button>
+
                     {% if user.is_superuser or user.role == 'ADMIN' %}
                         <a href="{% url 'admin_dashboard' %}" class="admin-sidebar-brand">
                     {% elif user.role == 'EMPLOYEE' %}
@@ -499,6 +512,10 @@
                                     <a href="{% url 'operations_reports' %}?report=contract_training"
                                        class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'contract_training' %}active{% endif %}">
                                         <span>Contract Worker Training Report</span>
+                                    </a>
+                                    <a href="{% url 'operations_reports' %}?report=officer_assigned_report"
+                                       class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'officer_assigned_report' %}active{% endif %}">
+                                        <span>Officer Assigned Report</span>
                                     </a>
                                     <a href="{% url 'operations_reports' %}?report=blacklist_report"
                                        class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'blacklist_report' %}active{% endif %}">
@@ -642,9 +659,10 @@
                                     <span class="sidebar-caret">▶</span>
                                 </summary>
                                 <div class="sidebar-nested">
-                                    <a href="{% url 'operations_reports' %}?report=driver_helper_ledger&generate=1" class="sidebar-link"><span>Driver / Helper Ledger</span></a>
-                                    <a href="{% url 'operations_reports' %}?report=contract_guard_ledger&generate=1" class="sidebar-link"><span>Contract Worker / Guard Ledger</span></a>
-                                    <a href="{% url 'operations_reports' %}?report=contract_training&generate=1" class="sidebar-link"><span>Contract Worker Training Report</span></a>
+                                    <a href="{% url 'operations_reports' %}?report=officer_assigned_report&generate=1" class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'officer_assigned_report' %}active{% endif %}"><span>Officer Assigned Report</span></a>
+                                    <a href="{% url 'operations_reports' %}?report=driver_helper_ledger&generate=1" class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'driver_helper_ledger' %}active{% endif %}"><span>Driver / Helper Ledger</span></a>
+                                    <a href="{% url 'operations_reports' %}?report=contract_guard_ledger&generate=1" class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'contract_guard_ledger' %}active{% endif %}"><span>Contract Worker / Guard Ledger</span></a>
+                                    <a href="{% url 'operations_reports' %}?report=contract_training&generate=1" class="sidebar-link {% if request.resolver_match.url_name == 'operations_reports' and request.GET.report == 'contract_training' %}active{% endif %}"><span>Contract Worker Training Report</span></a>
                                 </div>
                             </details>
                         </nav>
@@ -724,6 +742,10 @@
                     </div>
                 </aside>
 
+                <div class="mobile-sidebar-backdrop"
+                     id="mobileSidebarBackdrop"
+                     hidden></div>
+
                 <main class="main-content admin-main" id="main-content">
         {% else %}
             <main class="main-content" id="main-content">
@@ -781,6 +803,79 @@
     document.addEventListener("click", closeMenu);
     document.addEventListener("keydown", function (event) {
         if (event.key === "Escape") { closeMenu(); trigger.focus(); }
+    });
+})();
+</script>
+
+<script>
+(function () {
+    const sidebar = document.getElementById("adminSidebar");
+    const trigger = document.getElementById("mobileSidebarTrigger");
+    const closeBtn = document.getElementById("mobileSidebarClose");
+    const backdrop = document.getElementById("mobileSidebarBackdrop");
+    if (!sidebar || !trigger) return;
+
+    function isMobile() {
+        return window.matchMedia("(max-width: 768px)").matches;
+    }
+
+    function openSidebar() {
+        if (!isMobile()) return;
+        sidebar.classList.add("is-open");
+        trigger.setAttribute("aria-expanded", "true");
+        if (backdrop) {
+            backdrop.hidden = false;
+            requestAnimationFrame(function () {
+                backdrop.classList.add("is-open");
+            });
+        }
+        document.body.classList.add("mobile-sidebar-open");
+        if (closeBtn) closeBtn.focus();
+    }
+
+    function closeSidebar(returnFocus) {
+        sidebar.classList.remove("is-open");
+        trigger.setAttribute("aria-expanded", "false");
+        if (backdrop) {
+            backdrop.classList.remove("is-open");
+            window.setTimeout(function () {
+                if (!sidebar.classList.contains("is-open")) backdrop.hidden = true;
+            }, 200);
+        }
+        document.body.classList.remove("mobile-sidebar-open");
+        if (returnFocus) trigger.focus();
+    }
+
+    trigger.addEventListener("click", function () {
+        if (sidebar.classList.contains("is-open")) {
+            closeSidebar(false);
+        } else {
+            openSidebar();
+        }
+    });
+
+    if (closeBtn) {
+        closeBtn.addEventListener("click", function () { closeSidebar(true); });
+    }
+    if (backdrop) {
+        backdrop.addEventListener("click", function () { closeSidebar(true); });
+    }
+
+    // Close the drawer after navigating to a menu item.
+    sidebar.querySelectorAll("a.sidebar-link").forEach(function (link) {
+        link.addEventListener("click", function () { closeSidebar(false); });
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && sidebar.classList.contains("is-open")) {
+            closeSidebar(true);
+        }
+    });
+
+    window.addEventListener("resize", function () {
+        if (!isMobile() && sidebar.classList.contains("is-open")) {
+            closeSidebar(false);
+        }
     });
 })();
 </script>

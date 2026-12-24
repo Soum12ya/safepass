@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Verify your SafePass vendor account</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:28px 12px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #dbe3ec;border-radius:8px;overflow:hidden;">
+                    <tr>
+                        <td style="background:#f28c28;padding:16px 24px;color:#ffffff;font-size:16px;font-weight:bold;">
+                            SafePass Vendor Registration
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:24px;">
+                            <p style="margin:0 0 14px;font-size:15px;">Hello {{ contact_person }},</p>
+                            <p style="margin:0 0 14px;font-size:14px;line-height:1.6;">
+                                Your vendor account for <strong>{{ party_name }}</strong> has been created on
+                                SafePass (IOCL Karnal Gate Pass Portal).
+                            </p>
+                            <p style="margin:0 0 20px;font-size:14px;line-height:1.6;">
+                                Click the button below to verify your email address and activate your login.
+                            </p>
+                            <p style="margin:0 0 22px;text-align:center;">
+                                <a href="{{ activation_url }}"
+                                   style="display:inline-block;background:#f28c28;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:6px;">
+                                    Verify Email &amp; Activate Login
+                                </a>
+                            </p>
+                            <p style="margin:0 0 12px;font-size:12.5px;color:#475569;line-height:1.6;">
+                                If the button does not work, copy and paste this link into your browser:
+                            </p>
+                            <p style="margin:0 0 20px;font-size:12px;word-break:break-all;">
+                                <a href="{{ activation_url }}" style="color:#0369a1;">{{ activation_url }}</a>
+                            </p>
+                            <p style="margin:0;font-size:12px;color:#64748b;line-height:1.6;">
+                                This link is valid for 3 days. If you did not register for SafePass,
+                                please ignore this email.
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 24px;font-size:11.5px;color:#64748b;">
+                            SafePass Support · support@safepass.subhita.com
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

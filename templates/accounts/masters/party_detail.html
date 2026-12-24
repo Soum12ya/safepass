@@ -42,11 +42,57 @@
         <h2>Party information</h2>
         <div class="detail-grid">
             <div><small>Party Type</small><b>{{ party.get_party_type_display }}</b></div>
-            <div><small>Category</small><b>{{ party.get_category_type_display }}</b></div>
+            <div><small>Category Type</small><b>{{ party.category_entity.name|default:party.get_category_type_display }}</b></div>
             <div><small>Vendor owner</small><b>{{ party.vendor.company_name|default:'Admin managed' }}</b></div>
             <div><small>Email</small><b>{{ party.email|default:'—' }}</b></div>
             <div><small>Phone</small><b>{{ party.phone|default:'—' }}</b></div>
             <div><small>Address</small><b>{{ party.address|default:'—' }}</b></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-title">
+            <div>
+                <h2>Linked User IDs ({{ party_users|length }})</h2>
+                <p>Vendor login accounts registered under this party.</p>
+            </div>
+            {% if user.role == 'ADMIN' or user.is_superuser %}
+                <a class="btn-primary" href="{% url 'party_add_user' party.pk %}">＋ Add User ID</a>
+            {% endif %}
+        </div>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Mobile</th>
+                        <th>Vendor Code</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in party_users %}
+                    <tr>
+                        <td>{{ u.contact_person|default:u.user.full_name }}</td>
+                        <td>{{ u.user.email }}</td>
+                        <td>{{ u.mobile|default:'—' }}</td>
+                        <td>{{ u.vendor_code|default:'—' }}</td>
+                        <td>
+                            <span class="status-pill {% if u.status == 'ACTIVE' %}active{% else %}inactive{% endif %}">
+                                {{ u.get_status_display }}
+                            </span>
+                        </td>
+                        <td>{{ u.created_at|date:'d M Y' }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">No user IDs linked to this party yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 

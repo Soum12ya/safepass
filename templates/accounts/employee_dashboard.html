@@ -16,8 +16,8 @@
             <a href="{% url 'employee_applications' %}" class="emp-primary-btn">
                 Assigned Applications
             </a>
-            <a href="{% url 'operations_reports' %}" class="btn-light">
-                Generate Report
+            <a href="{% url 'operations_reports' %}?report=officer_assigned_report&generate=1" class="btn-light">
+                Generate Assigned Report
             </a>
         </div>
     </div>
@@ -55,6 +55,150 @@
         </article>
     </section>
 
+    <!-- EXPIRED / EXPIRING CARDS ASSIGNED TO THIS OFFICER -->
+    <div class="ef-card" id="officer-expired-cards">
+        <div class="ef-bar ef-bar-split">
+            <span>EXPIRED / EXPIRING CARD VALIDITY</span>
+            <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <span class="emp-pill-expired">EXPIRED: {{ expired_card_count|default:0 }}</span>
+                <span class="emp-pill-expiring">EXPIRING SOON: {{ expiring_card_count|default:0 }}</span>
+            </span>
+        </div>
+        <div class="ef-body" style="padding:0;">
+            <div class="officer-due-title">EXPIRED CARDS — VALIDITY EXCEEDED ({{ expired_card_count|default:0 }})</div>
+            <div class="table-scroll">
+                <table class="data-table ef-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Card / Pass No</th>
+                            <th>ID Last 4</th>
+                            <th>Worker</th>
+                            <th>Type</th>
+                            <th>Party / TT</th>
+                            <th>Card Type</th>
+                            <th>Valid Up To (Exceed Date)</th>
+                            <th>Days Exceeded</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in expired_cards %}
+                        <tr class="officer-due-row" data-due-detail="expired-detail-{{ forloop.counter }}" tabindex="0" role="button" aria-expanded="false" title="Click row to view exceed date and validity details">
+                            <td><span class="emp-pill-expired">EXPIRED</span></td>
+                            <td>
+                                {% if row.application_id %}
+                                    <a href="{% url 'employee_application_detail' row.application_id %}" class="emp-pass-link">
+                                        {{ row.pass_number|default:row.order_number|default:row.worker.worker_code }}
+                                    </a>
+                                {% else %}
+                                    {{ row.order_number|default:row.worker.worker_code }}
+                                {% endif %}
+                            </td>
+                            <td><span class="emp-id-chip">XXXX-XXXX-{{ row.worker.aadhaar_last4|default:"----" }}</span></td>
+                            <td>
+                                <strong>{{ row.worker.full_name }}</strong>
+                                <small style="display:block;color:#64748b;">{{ row.worker.worker_code }}</small>
+                            </td>
+                            <td>{{ row.worker.get_worker_type_display|upper }}</td>
+                            <td>{% if row.party %}{{ row.party.name }}{% else %}—{% endif %}{% if row.truck %} · {{ row.truck.tt_number }}{% endif %}</td>
+                            <td>{{ row.card_type }}</td>
+                            <td><span class="emp-date-expired">{{ row.valid_until|date:"d-m-Y" }}</span></td>
+                            <td><span class="officer-days-badge officer-days-overdue">{{ row.days_exceeded }} day{{ row.days_exceeded|pluralize }}</span></td>
+                            <td>
+                                {% if row.application_id %}
+                                    <a href="{% url 'employee_application_detail' row.application_id %}" class="btn-light" style="padding:5px 10px;font-size:11.5px;">Open Pass</a>
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr class="officer-due-detail" id="expired-detail-{{ forloop.counter }}" hidden>
+                            <td colspan="10">
+                                <div class="officer-detail-grid">
+                                    <span><b>Status:</b> EXPIRED</span>
+                                    <span><b>Exceed Date:</b> {{ row.valid_until|date:"d-m-Y" }}</span>
+                                    <span><b>Validity Exceeded By:</b> {{ row.days_exceeded }} day{{ row.days_exceeded|pluralize }}</span>
+                                    <span><b>Card / Pass:</b> {{ row.pass_number|default:row.order_number|default:row.worker.worker_code }}</span>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="10" class="empty-state">No expired cards assigned to you.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="ef-body" style="padding:0;border-top:1px solid #d8dee6;">
+            <div class="officer-due-title">EXPIRING SOON — WITHIN 7 DAYS ({{ expiring_card_count|default:0 }})</div>
+            <div class="table-scroll">
+                <table class="data-table ef-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Card / Pass No</th>
+                            <th>ID Last 4</th>
+                            <th>Worker</th>
+                            <th>Type</th>
+                            <th>Party / TT</th>
+                            <th>Card Type</th>
+                            <th>Valid Up To (Expiry Date)</th>
+                            <th>Days Remaining</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in expiring_cards %}
+                        <tr class="officer-due-row" data-due-detail="expiring-detail-{{ forloop.counter }}" tabindex="0" role="button" aria-expanded="false" title="Click row to view expiry date and remaining validity">
+                            <td><span class="emp-pill-expiring">EXPIRING SOON</span></td>
+                            <td>
+                                {% if row.application_id %}
+                                    <a href="{% url 'employee_application_detail' row.application_id %}" class="emp-pass-link">
+                                        {{ row.pass_number|default:row.order_number|default:row.worker.worker_code }}
+                                    </a>
+                                {% else %}
+                                    {{ row.order_number|default:row.worker.worker_code }}
+                                {% endif %}
+                            </td>
+                            <td><span class="emp-id-chip">XXXX-XXXX-{{ row.worker.aadhaar_last4|default:"----" }}</span></td>
+                            <td>
+                                <strong>{{ row.worker.full_name }}</strong>
+                                <small style="display:block;color:#64748b;">{{ row.worker.worker_code }}</small>
+                            </td>
+                            <td>{{ row.worker.get_worker_type_display|upper }}</td>
+                            <td>{% if row.party %}{{ row.party.name }}{% else %}—{% endif %}{% if row.truck %} · {{ row.truck.tt_number }}{% endif %}</td>
+                            <td>{{ row.card_type }}</td>
+                            <td><span class="emp-date-expiring">{{ row.valid_until|date:"d-m-Y" }}</span></td>
+                            <td><span class="officer-days-badge officer-days-left">{{ row.days_left }} day{{ row.days_left|pluralize }} left</span></td>
+                            <td>
+                                {% if row.application_id %}
+                                    <a href="{% url 'employee_application_detail' row.application_id %}" class="btn-light" style="padding:5px 10px;font-size:11.5px;">Open Pass</a>
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr class="officer-due-detail" id="expiring-detail-{{ forloop.counter }}" hidden>
+                            <td colspan="10">
+                                <div class="officer-detail-grid">
+                                    <span><b>Status:</b> EXPIRING SOON</span>
+                                    <span><b>Expiry Date:</b> {{ row.valid_until|date:"d-m-Y" }}</span>
+                                    <span><b>Remaining Validity:</b> {{ row.days_left }} day{{ row.days_left|pluralize }}</span>
+                                    <span><b>Validity Exceeded:</b> 0 days</span>
+                                    <span><b>Card / Pass:</b> {{ row.pass_number|default:row.order_number|default:row.worker.worker_code }}</span>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="10" class="empty-state">No cards expiring in the next 7 days.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <!-- RECENT APPLICATIONS TABLE (ORANGE HEADER CARD) -->
     <div class="ef-card">
         <div class="ef-bar ef-bar-split">
@@ -80,7 +224,7 @@
                     <tbody>
                         {% for application in recent_applications %}
                         <tr>
-                            <td><b>#{{ application.pk }}</b></td>
+                            <td><a href="{% url 'employee_application_detail' application.pk %}" class="emp-pass-link"><b>#{{ application.pk }}</b></a></td>
                             <td><span class="emp-id-chip">XXXX-XXXX-{{ application.worker.aadhaar_last4|default:"----" }}</span></td>
                             <td>
                                 <strong>{{ application.worker.full_name }}</strong>
@@ -116,8 +260,8 @@
                                     <a href="{% url 'employee_application_detail' application.pk %}" class="btn-light" style="padding:5px 10px;font-size:11.5px;">
                                         View Details
                                     </a>
-                                    {% if application.status == 'APPROVED' and application.issued_pass %}
-                                        <a href="{% url 'gate_pass_pdf' application.issued_pass.pk %}" target="_blank" class="emp-pass-btn">
+                                    {% if application.status == 'APPROVED' and application.effective_pass %}
+                                        <a href="{% url 'gate_pass_pdf' application.effective_pass.pk %}" target="_blank" class="emp-pass-btn">
                                             View Pass
                                         </a>
                                     {% endif %}
@@ -134,6 +278,32 @@
     </div>
 
 </section>
+
+<script>
+(() => {
+    document.querySelectorAll('.officer-due-row').forEach((row) => {
+        const detailId = row.dataset.dueDetail;
+        const detail = detailId ? document.getElementById(detailId) : null;
+        if (!detail) return;
+        const toggle = () => {
+            const willOpen = detail.hidden;
+            detail.hidden = !willOpen;
+            row.classList.toggle('is-open', willOpen);
+            row.setAttribute('aria-expanded', String(willOpen));
+        };
+        row.addEventListener('click', (event) => {
+            if (event.target.closest('a, button')) return;
+            toggle();
+        });
+        row.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                toggle();
+            }
+        });
+    });
+})();
+</script>
 
 <style>
 .compact-pass-page { max-width: 1340px; }
@@ -181,6 +351,60 @@
 .ef-table th, .ef-table td { padding: 9px 10px !important; font-size: 12px !important; white-space: nowrap; }
 
 .emp-id-chip { color: #0284c7; font-weight: 700; }
+.emp-pass-link { color: #07539b; font-weight: 800; text-decoration: none; }
+.emp-pass-link:hover { text-decoration: underline; }
+.emp-pill-expired,
+.emp-pill-expiring {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+}
+.emp-pill-expired { background: #dc2626; }
+.emp-pill-expiring { background: #d97706; }
+.emp-date-expired { color: #dc2626; font-weight: 800; }
+.emp-date-expiring { color: #b45309; font-weight: 800; }
+.officer-due-title {
+    background: #f8fafc;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    padding: 8px 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+.officer-due-row { cursor: pointer; transition: background .15s ease; }
+.officer-due-row:hover,
+.officer-due-row:focus,
+.officer-due-row.is-open { background: #fff7ed; outline: none; }
+.officer-due-detail td {
+    background: #fffbeb !important;
+    padding: 9px 14px !important;
+    white-space: normal !important;
+}
+.officer-detail-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    font-size: 11.5px;
+    color: #334155;
+}
+.officer-days-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.officer-days-overdue { background: #fee2e2; color: #b91c1c; }
+.officer-days-left { background: #fef3c7; color: #92400e; }
 .emp-pass-btn {
     display: inline-flex; align-items: center; padding: 5px 10px;
     background: #16a34a; color: #ffffff !important; border-radius: 6px;

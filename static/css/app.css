@@ -841,10 +841,6 @@ body:not(.admin-shell-body) .footer {
         min-height: 100dvh;
     }
 
-    body.admin-shell-body .admin-sidebar {
-        display: none !important;
-    }
-
     .mobile-app-header {
         position: sticky;
         top: 0;
@@ -852,7 +848,7 @@ body:not(.admin-shell-body) .footer {
         display: flex !important;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
         width: 100%;
         min-height: 68px;
         padding: 9px 15px;
@@ -864,6 +860,7 @@ body:not(.admin-shell-body) .footer {
 
     .mobile-brand {
         display: flex;
+        flex: 1 1 auto;
         align-items: center;
         gap: 10px;
         min-width: 0;
@@ -1241,7 +1238,6 @@ body:not(.admin-shell-body) .footer {
         width: 100% !important;
         min-width: 0 !important;
     }
-    body.admin-shell-body .admin-sidebar { display: none !important; }
     body.admin-shell-body .mobile-app-header { display: flex !important; }
     body.admin-shell-body .main-content.admin-main {
         width: 100% !important;
@@ -1532,5 +1528,26 @@ textarea {
         overflow: visible !important;
         background: #fff !important;
         box-shadow: none !important;
+    }
+}
+
+/* =========================================================
+   PUBLIC PAGES (LOGIN / REGISTRATION / PASSWORD RECOVERY)
+   Mobile polish. Admin/Employee/Vendor shell uses admin.css.
+   ========================================================= */
+@media (max-width: 600px) {
+    body:not(.admin-shell-body) .secure-indicator {
+        display: none;
+    }
+
+    body:not(.admin-shell-body) .topbar {
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    body:not(.admin-shell-body) input:not([type="checkbox"]):not([type="radio"]),
+    body:not(.admin-shell-body) select,
+    body:not(.admin-shell-body) textarea {
+        font-size: 16px !important;
     }
 }

@@ -43,11 +43,18 @@
         submitting a new gate-pass application.
     </div>
 
+    <div id="workerPassFormError"
+         class="apply-form-errors"
+         role="alert"
+         hidden></div>
+
     <form method="POST"
           enctype="multipart/form-data"
-          id="workerPassForm">
+          id="workerPassForm"
+          novalidate>
 
         {% csrf_token %}
+        {{ worker_form.aadhaar_encrypted }}
 
         <!-- 1. AADHAAR VERIFICATION -->
         <section class="apply-card">
@@ -81,6 +88,9 @@
                 </div>
 
                 {% for error in worker_form.aadhaar_number.errors %}
+                    <div class="apply-error">{{ error }}</div>
+                {% endfor %}
+                {% for error in worker_form.aadhaar_encrypted.errors %}
                     <div class="apply-error">{{ error }}</div>
                 {% endfor %}
 
@@ -1114,6 +1124,80 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
+    const validation = window.SafePassValidation;
+    const workerPassForm = document.getElementById("workerPassForm");
+    const workerPassFormError = document.getElementById("workerPassFormError");
+    const aadhaarValidationField = document.getElementById("id_aadhaar_number");
+    const fatherNameValidationField = document.getElementById("id_father_name");
+
+    if (aadhaarValidationField) {
+        aadhaarValidationField.dataset.required = "true";
+    }
+    if (fatherNameValidationField) {
+        fatherNameValidationField.dataset.required = "true";
+    }
+
+    function showPassFormError(message, field) {
+        if (validation && workerPassFormError) {
+            validation.showMessage(workerPassFormError, message);
+        }
+        if (field) {
+            field.classList.add("is-invalid-field");
+            field.setAttribute("aria-invalid", "true");
+            const group = field.closest(".apply-field, .ef-field");
+            if (group) group.classList.add("has-field-error");
+            if (validation) validation.focusField(field);
+        }
+    }
+
+    function validateWorkerPassForm() {
+        if (!workerPassForm || !validation) return { valid: true };
+
+        validation.showMessage(workerPassFormError, "");
+        const result = validation.validate(workerPassForm);
+        if (!result.valid) {
+            return {
+                valid: false,
+                first: result.first,
+                message: validation.describe(result)
+            };
+        }
+
+        const aadhaar = aadhaarValidationField
+            ? aadhaarValidationField.value.trim()
+            : "";
+        if (!/^\d{12}$/.test(aadhaar)) {
+            return {
+                valid: false,
+                first: aadhaarValidationField,
+                message: "Please enter a valid 12-digit Aadhaar number."
+            };
+        }
+
+        const tokenInput = workerPassForm.querySelector(
+            'input[name="aadhaar_encrypted"]'
+        );
+        if (!tokenInput || !tokenInput.value.trim()) {
+            return {
+                valid: false,
+                first: aadhaarValidationField,
+                message: "Please click Verify Worker to verify the Aadhaar number before submitting."
+            };
+        }
+
+        return { valid: true };
+    }
+
+    if (workerPassForm) {
+        workerPassForm.addEventListener("submit", function (event) {
+            const check = validateWorkerPassForm();
+            if (!check.valid) {
+                event.preventDefault();
+                showPassFormError(check.message, check.first);
+            }
+        });
+    }
+
     // --------------------------------------------------
     // 1. COMMON CAMERA FUNCTIONS
     // --------------------------------------------------
@@ -1361,7 +1445,21 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    function populateWorker(worker) {
+    function setPhotoRequired(required) {
+        if (!photoInput) {
+            return;
+        }
+        photoInput.required = !!required;
+        if (required) {
+            photoInput.dataset.required = "true";
+        } else {
+            photoInput.removeAttribute("data-required");
+            photoInput.classList.remove("is-invalid-field");
+            photoInput.removeAttribute("aria-invalid");
+        }
+    }
+
+    function populateWorker(worker, hasPhoto) {
         const fields = [
             "full_name",
             "father_name",
@@ -1384,8 +1482,48 @@ document.addEventListener("DOMContentLoaded", function () {
             setFieldValue(field, worker[field]);
         });
 
-        photoStatus.textContent =
-            "Existing worker photograph is retained unless you capture or upload a replacement.";
+        setPhotoRequired(!hasPhoto);
+
+        if (hasPhoto) {
+            photoStatus.textContent =
+                "Existing worker photograph is retained unless you capture or upload a replacement.";
+        } else {
+            photoStatus.textContent =
+                "Please upload or capture a worker photograph.";
+        }
+    }
+
+    function populatePassDetails(application) {
+        if (!application) {
+            return;
+        }
+
+        const assignmentField = document.getElementById("id_assignment");
+        const officerField = document.getElementById("id_assigned_officer");
+
+        if (assignmentField && application.assignment_id !== undefined) {
+            assignmentField.value = String(application.assignment_id || "");
+
+            if (assignmentField.value !== String(application.assignment_id || "")) {
+                assignmentField.value = "";
+            }
+        }
+
+        if (officerField && application.assigned_officer_id !== undefined) {
+            officerField.value = String(application.assigned_officer_id || "");
+
+            if (officerField.value !== String(application.assigned_officer_id || "")) {
+                officerField.value = "";
+            }
+        }
+
+        if (application.pass_type) {
+            setFieldValue("pass_type", application.pass_type);
+        }
+
+        if (application.purpose !== undefined && application.purpose !== null) {
+            setFieldValue("purpose", application.purpose);
+        }
     }
 
     verifyButton.addEventListener("click", async function () {
@@ -1408,10 +1546,20 @@ document.addEventListener("DOMContentLoaded", function () {
         );
 
         try {
+            if (!window.AadhaarCrypto) {
+                throw new Error("Browser encryption script is not loaded. Please refresh the page (Ctrl+F5).");
+            }
+            const token = await window.AadhaarCrypto.encrypt(aadhaar);
+            const tokenInput = document.querySelector(
+                'input[name="aadhaar_encrypted"]'
+            );
+            if (tokenInput) {
+                tokenInput.value = token;
+            }
             const url =
                 "{% url 'vendor_worker_aadhaar_lookup' %}"
-                + "?aadhaar="
-                + encodeURIComponent(aadhaar);
+                + "?token="
+                + encodeURIComponent(token);
 
             const response = await fetch(url, {
                 method: "GET",
@@ -1433,15 +1581,25 @@ document.addEventListener("DOMContentLoaded", function () {
             if (data.found) {
                 const worker = data.worker || data;
 
-                populateWorker(worker);
+                populateWorker(worker, data.has_photo);
+                populatePassDetails(data.latest_application);
+
+                const existingPass = data.latest_pass;
+                const passNote = existingPass && existingPass.pass_number
+                    ? " Existing pass " + existingPass.pass_number
+                        + " was found; the same pass number will be retained after approval."
+                    : "";
 
                 showLookupStatus(
                     "Existing worker found. Details have been populated. "
-                    + "Review and update them before submitting.",
+                    + "Review and update them before submitting." + passNote,
                     "success"
                 );
+                validation && validation.showMessage(workerPassFormError, "");
 
             } else {
+                setPhotoRequired(true);
+                validation && validation.showMessage(workerPassFormError, "");
                 showLookupStatus(
                     "No existing worker found under your vendor account. "
                     + "Please enter the new worker's details.",

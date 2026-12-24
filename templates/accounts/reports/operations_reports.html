@@ -10,7 +10,7 @@
         {% if generated and rows %}
         <div style="display:flex;gap:8px;">
             <button type="button" class="btn-light" onclick="window.print()">Print</button>
-            <a class="btn-primary" href="?report={{ report_type }}&ledger_mode={{ ledger_mode }}&from_date={{ from_date|urlencode }}&to_date={{ to_date|urlencode }}&export=csv">
+            <a class="btn-primary" href="?report={{ report_type }}&ledger_mode={{ ledger_mode }}&from_date={{ from_date|urlencode }}&to_date={{ to_date|urlencode }}&officer={{ officer_id|urlencode }}&export=csv">
                 Export CSV
             </a>
         </div>
@@ -27,13 +27,29 @@
                 {% if report_type == 'driver_helper_ledger' or report_type == 'contract_guard_ledger' %}
                 <div class="rep-radio-row">
                     <label class="rep-radio-opt">
-                        <input type="radio" name="ledger_mode" value="TEMPORARY" {% if ledger_mode == 'TEMPORARY' %}checked{% endif %}>
-                        <span>Temporary</span>
+                        <input type="radio" name="ledger_mode" value="LIMITED" {% if ledger_mode == 'LIMITED' %}checked{% endif %}>
+                        <span>Limited</span>
                     </label>
                     <label class="rep-radio-opt">
-                        <input type="radio" name="ledger_mode" value="LIMITED" {% if ledger_mode == 'LIMITED' %}checked{% endif %}>
-                        <span>Limited(PERM)</span>
+                        <input type="radio" name="ledger_mode" value="PERMANENT" {% if ledger_mode == 'PERMANENT' %}checked{% endif %}>
+                        <span>Permanent</span>
                     </label>
+                </div>
+                {% endif %}
+
+                {% if report_type == 'officer_assigned_report' and request.user.role == 'ADMIN' %}
+                <div class="rep-date-grid" style="margin-bottom:12px;">
+                    <div class="ef-field">
+                        <label for="officerReportSelect">Select Officer (Individual Officer Report)</label>
+                        <select name="officer" id="officerReportSelect">
+                            <option value="">All Officers</option>
+                            {% for officer in officers %}
+                                <option value="{{ officer.pk }}" {% if officer_id|stringformat:'s' == officer.pk|stringformat:'s' %}selected{% endif %}>
+                                    {{ officer.employee_id }} · {{ officer.user.full_name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </div>
                 {% endif %}
 
@@ -144,7 +160,8 @@
     margin: 0;
 }
 .ef-field .req { color: #dc2626; }
-.ef-field input {
+.ef-field input,
+.ef-field select {
     width: 100%;
     border: none !important;
     outline: none !important;

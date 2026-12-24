@@ -30,9 +30,8 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
-# Aadhaar cryptographic keys are supplied through .env. Keep them out of source control.
-AADHAAR_ENCRYPTION_KEY = os.environ.get("AADHAAR_ENCRYPTION_KEY")
-AADHAAR_LOOKUP_KEY = os.environ.get("AADHAAR_LOOKUP_KEY")
+# Aadhaar is encrypted in the browser with JavaScript and stored as an opaque token.
+# No Aadhaar encryption key is configured through environment variables.
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
@@ -58,6 +57,9 @@ INSTALLED_APPS = [
 # ----------------------------------------------------------------------
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serve collected/static assets directly from Django (needed on cPanel
+    # Passenger where Apache does not alias /static/ to the project).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -157,6 +159,18 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# WhiteNoise serves static files in production (cPanel Passenger, DEBUG=False)
+# even when the web server has no /static/ alias and collectstatic was skipped.
+WHITENOISE_USE_FINDERS = env_bool("WHITENOISE_USE_FINDERS", True)
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -167,21 +181,28 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 
 # ----------------------------------------------------------------------
-# Email configuration (OTP and password reset)
+# Email configuration (vendor activation, OTP and password reset)
 # ----------------------------------------------------------------------
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
 )
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
-EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "neo.herosite.pro")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "465"))
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", True)
+EMAIL_HOST_USER = os.environ.get(
+    "EMAIL_HOST_USER", "support@safepass.subhita.com"
+)
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "Safepass@2026")
 DEFAULT_FROM_EMAIL = os.environ.get(
-    "DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@example.com"
+    "DEFAULT_FROM_EMAIL", "SafePass Support <support@safepass.subhita.com>"
 )
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "20"))
+
+# Vendor email-activation links stay valid for 3 days by default.
+PASSWORD_RESET_TIMEOUT = int(
+    os.environ.get("PASSWORD_RESET_TIMEOUT", str(60 * 60 * 24 * 3))
+)
 
 # ----------------------------------------------------------------------
 # Session and browser security

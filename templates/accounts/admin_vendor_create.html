@@ -1,1 +1,97 @@
-{% extends 'base.html' %}{% block title %}Create Vendor | E-SafePass{% endblock %}{% block content %}<section class="portal-page narrow-page"><div class="page-heading"><div><span class="eyebrow">ADMINISTRATION / VENDORS</span><h1>Create Vendor / Contractor</h1><p>Admin-created vendor accounts are activated after creation.</p></div><a class="btn-light" href="{% url 'admin_vendor_list' %}">← Vendor List</a></div><form method="post" enctype="multipart/form-data" class="panel form-panel">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="form-grid">{% for field in form %}<div class="form-field {% if field.name == 'operations_description' or field.name == 'supporting_documents' or field.name == 'address' %}full-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required">*</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}</div><div class="form-actions"><button class="btn-primary" type="submit">Create &amp; Activate Vendor</button></div></form></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Create Vendor | E-SafePass{% endblock %}
+{% block content %}
+<section class="portal-page narrow-page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">ADMINISTRATION / VENDORS</span>
+            <h1>Create Vendor / Contractor User ID</h1>
+            <p>Select an existing Party Master record. The created user ID is activated immediately.</p>
+        </div>
+        <a class="btn-light" href="{% url 'admin_vendor_list' %}">← Vendor List</a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="panel form-panel"
+          id="adminVendorCreateForm" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="form-errors">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="form-errors" id="adminFormError" data-step-error hidden></div>
+
+        {% for field in form %}
+            {% if field.name == "party" %}
+                <div class="form-field full-field">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required">*</span>{% endif %}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                </div>
+                <div class="form-grid" style="margin-bottom:12px;">
+                    <div class="form-field">
+                        <label for="adminPartySapCode">SAP Code</label>
+                        <input type="text" id="adminPartySapCode" readonly tabindex="-1" placeholder="Auto-filled">
+                    </div>
+                    <div class="form-field">
+                        <label for="adminPartyCategory">Category Type</label>
+                        <input type="text" id="adminPartyCategory" readonly tabindex="-1" placeholder="Auto-filled">
+                    </div>
+                    <div class="form-field full-field">
+                        <label for="adminPartyName">Party Name</label>
+                        <input type="text" id="adminPartyName" readonly tabindex="-1" placeholder="Auto-filled">
+                    </div>
+                </div>
+            {% else %}
+                <div class="form-field {% if field.name == 'supporting_documents' %}full-field{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="required">*</span>{% endif %}</label>
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}
+                    {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                </div>
+            {% endif %}
+        {% endfor %}
+
+        <div class="form-actions">
+            <button class="btn-primary" type="submit">Create &amp; Activate User ID</button>
+        </div>
+    </form>
+</section>
+
+{{ party_data|json_script:"admin-party-data" }}
+<script>
+(function () {
+    var dataEl = document.getElementById("admin-party-data");
+    var partyData = {};
+    try { partyData = dataEl ? JSON.parse(dataEl.textContent) : {}; } catch (e) { partyData = {}; }
+
+    var select = document.getElementById("{{ form.party.id_for_label }}");
+    var sapInput = document.getElementById("adminPartySapCode");
+    var categoryInput = document.getElementById("adminPartyCategory");
+    var nameInput = document.getElementById("adminPartyName");
+
+    function updatePartyDetails() {
+        var info = (select && partyData[select.value]) || {};
+        if (sapInput) sapInput.value = info.sap_code || "";
+        if (categoryInput) categoryInput.value = info.category || "";
+        if (nameInput) nameInput.value = info.name || "";
+    }
+    if (select) select.addEventListener("change", updatePartyDetails);
+    updatePartyDetails();
+
+    var formEl = document.getElementById("adminVendorCreateForm");
+    var errorBox = document.getElementById("adminFormError");
+    var validation = window.SafePassValidation;
+    if (formEl && validation) {
+        formEl.addEventListener("submit", function (event) {
+            var result = validation.validate(formEl);
+            if (result.valid) {
+                if (errorBox) validation.showMessage(errorBox, "");
+                return;
+            }
+            event.preventDefault();
+            if (errorBox) validation.showMessage(errorBox, validation.describe(result));
+            validation.focusField(result.first);
+        });
+    }
+})();
+</script>
+{% endblock %}

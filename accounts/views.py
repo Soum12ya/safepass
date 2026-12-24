@@ -1,10 +1,6 @@
 import os
-import hashlib
-import hmac
 import secrets
 import logging
-import base64
-import mimetypes
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -12,11 +8,16 @@ from django.contrib import messages
 from django.contrib.auth import login, logout, get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password, check_password
-from django.core.mail import send_mail
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db import transaction, models
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import render, redirect, get_object_or_404
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.http import require_POST, require_GET
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.core.exceptions import ValidationError
@@ -24,6 +25,7 @@ from django.core.exceptions import ValidationError
 from .forms import (
     RoleAuthenticationForm,
     VendorRegistrationForm,
+    build_party_lookup,
     OTPForm,
     NewPasswordForm,
     EmployeeCreateForm,
@@ -45,8 +47,11 @@ from .models import (
     GatePassReview,
     Party,
     TTMaster,
+    WorkerAssignment,
 )
 from .decorators import role_required
+from .operations.services.aadhaar import lookup_digest, normalize_token
+from .operations.services.gate_pass import build_gate_pass_data
 from .operations.services.restrictions import subject_is_blocked
 
 logger = logging.getLogger(__name__)
@@ -88,18 +93,9 @@ def _get_active_vendor(request):
     )
 
 
-def _aadhaar_lookup_hash(value):
-    normalized = (value or "").strip().replace(" ", "").replace("-", "")
-    if not normalized.isascii() or not normalized.isdigit() or len(normalized) != 12:
-        raise ValueError("Enter a valid 12-digit ID number.")
-    lookup_key = getattr(settings, "AADHAAR_LOOKUP_KEY", None)
-    if not lookup_key:
-        raise RuntimeError("ID lookup is not configured.")
-    return hmac.new(
-        lookup_key.encode("utf-8"),
-        normalized.encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
+def _aadhaar_lookup_hash(token):
+    """Return the database lookup digest for a browser-encrypted token."""
+    return lookup_digest(token)
 
 
 # =========================================================
@@ -124,6 +120,43 @@ def logout_view(request):
     return redirect("login")
 
 
+def _build_vendor_activation_url(request, user):
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    return request.build_absolute_uri(
+        reverse("activate_vendor", kwargs={"uidb64": uid, "token": token})
+    )
+
+
+def send_vendor_activation_email(request, user, party):
+    """Send the email-verification / activation link for a new vendor login."""
+    activation_url = _build_vendor_activation_url(request, user)
+    context = {
+        "contact_person": user.full_name,
+        "party_name": party.name,
+        "activation_url": activation_url,
+        "vendor_code": getattr(user.vendor_profile, "vendor_code", ""),
+    }
+    subject = render_to_string(
+        "accounts/emails/vendor_activation_subject.txt", context
+    ).strip()
+    text_body = render_to_string(
+        "accounts/emails/vendor_activation.txt", context
+    )
+    html_body = render_to_string(
+        "accounts/emails/vendor_activation.html", context
+    )
+    message = EmailMultiAlternatives(
+        subject,
+        text_body,
+        settings.DEFAULT_FROM_EMAIL,
+        [user.email],
+    )
+    message.attach_alternative(html_body, "text/html")
+    message.send(fail_silently=False)
+    return activation_url
+
+
 def register_vendor(request):
     if request.user.is_authenticated:
         return redirect_by_role(request.user)
@@ -133,20 +166,6 @@ def register_vendor(request):
         try:
             with transaction.atomic():
                 user = form.save()
-                vendor_profile = user.vendor_profile
-                Party.objects.get_or_create(
-                    vendor=vendor_profile,
-                    defaults={
-                        "category_type": Party.Categories.OTHER,
-                        "origin_source": Party.Sources.SELF_REGISTERED,
-                        "name": vendor_profile.company_name,
-                        "email": user.email,
-                        "phone": vendor_profile.mobile,
-                        "party_type": Party.PartyTypes.CONTRACTOR,
-                        "address": vendor_profile.address,
-                        "is_active": False,
-                    },
-                )
         except Exception:
             logger.exception("Vendor registration failed while saving account or documents.")
             messages.error(
@@ -154,14 +173,90 @@ def register_vendor(request):
                 "Registration could not be completed. Please check the uploaded documents and try again.",
             )
         else:
-            messages.success(
-                request,
-                f"Registration completed. Your Vendor Code is {user.vendor_profile.vendor_code}. "
-                "Your request has been sent to the Admin for approval.",
-            )
+            party = form.cleaned_data["party"]
+            try:
+                send_vendor_activation_email(request, user, party)
+            except Exception:
+                logger.exception(
+                    "Vendor registration succeeded but the activation email failed for %s.",
+                    user.email,
+                )
+                messages.warning(
+                    request,
+                    f"Registration completed for {party.name}. Your Vendor Code is "
+                    f"{user.vendor_profile.vendor_code}, but the verification email "
+                    "could not be sent. Please contact support@safepass.subhita.com.",
+                )
+            else:
+                messages.success(
+                    request,
+                    f"Registration completed for {party.name}. A verification link "
+                    f"has been sent to {user.email}. Click the link to activate your "
+                    "login and sign in directly.",
+                )
             return redirect("login")
 
-    return render(request, "accounts/register.html", {"form": form})
+    party_data = build_party_lookup(form.fields["party"].queryset)
+    return render(
+        request,
+        "accounts/register.html",
+        {"form": form, "party_data": party_data},
+    )
+
+
+def activate_vendor(request, uidb64, token):
+    """Activate a self-registered vendor after the emailed link is clicked."""
+    user = None
+    try:
+        uid = urlsafe_base64_decode(uidb64).decode()
+        user = User.objects.select_related("vendor_profile").filter(pk=uid).first()
+    except (ValueError, TypeError, OverflowError, UnicodeDecodeError):
+        user = None
+
+    if user is None or not default_token_generator.check_token(user, token):
+        messages.error(
+            request,
+            "This activation link is invalid or has expired. Please contact "
+            "support@safepass.subhita.com for help.",
+        )
+        return redirect("login")
+
+    vendor = getattr(user, "vendor_profile", None)
+    if vendor is None:
+        messages.error(
+            request,
+            "No vendor profile is linked to this account. Please contact support.",
+        )
+        return redirect("login")
+
+    with transaction.atomic():
+        if not user.is_active:
+            user.is_active = True
+            user.save(update_fields=["is_active"])
+        if vendor.status != VendorProfile.Status.ACTIVE:
+            vendor.status = VendorProfile.Status.ACTIVE
+            vendor.reviewed_at = timezone.now()
+            vendor.review_remarks = "Email address verified by vendor."
+            vendor.save(
+                update_fields=[
+                    "status",
+                    "reviewed_at",
+                    "review_remarks",
+                    "updated_at",
+                ]
+            )
+
+    login(
+        request,
+        user,
+        backend="accounts.backends.RoleBasedAuthenticationBackend",
+    )
+    messages.success(
+        request,
+        f"Email verified successfully. Welcome, {user.full_name}. "
+        "Your account is now active.",
+    )
+    return redirect("vendor_dashboard")
 
 
 def forgot_password(request):
@@ -298,7 +393,15 @@ def vendor_dashboard(request):
 
     recent_applications = (
         GatePassApplication.objects.filter(worker__vendor=profile)
-        .select_related("worker", "assigned_officer", "issued_pass")
+        .select_related(
+            "worker",
+            "worker__vendor",
+            "assignment__party",
+            "assignment__truck",
+            "assigned_officer",
+            "issued_pass",
+            "renewed_pass",
+        )
         .order_by("-created_at", "-id")[:5]
     )
 
@@ -432,23 +535,29 @@ def admin_review_vendor(request, vendor_id):
         )
 
         if new_status == VendorProfile.Status.ACTIVE:
-            party, created = Party.objects.get_or_create(
-                vendor=vendor,
-                defaults={
-                    "category_type": Party.Categories.OTHER,
-                    "origin_source": Party.Sources.SELF_REGISTERED,
-                    "name": vendor.company_name,
-                    "email": vendor.user.email,
-                    "phone": vendor.mobile,
-                    "party_type": Party.PartyTypes.CONTRACTOR,
-                    "address": vendor.address,
-                    "is_active": True,
-                    "created_by": request.user,
-                },
-            )
-            if not created and not party.is_active:
-                party.is_active = True
-                party.save(update_fields=["is_active", "updated_at"])
+            linked_parties = vendor.parties.all()
+            if linked_parties.exists():
+                # Party-based registration already links the user ID to an
+                # existing Party Master record; do not create a duplicate row.
+                linked_parties.filter(is_active=False).update(is_active=True)
+            else:
+                party, created = Party.objects.get_or_create(
+                    vendor=vendor,
+                    defaults={
+                        "category_type": Party.Categories.OTHER,
+                        "origin_source": Party.Sources.SELF_REGISTERED,
+                        "name": vendor.company_name,
+                        "email": vendor.user.email,
+                        "phone": vendor.mobile,
+                        "party_type": Party.PartyTypes.CONTRACTOR,
+                        "address": vendor.address,
+                        "is_active": True,
+                        "created_by": request.user,
+                    },
+                )
+                if not created and not party.is_active:
+                    party.is_active = True
+                    party.save(update_fields=["is_active", "updated_at"])
         elif new_status in {VendorProfile.Status.REJECTED, VendorProfile.Status.SUSPENDED}:
             Party.objects.filter(vendor=vendor).update(is_active=False)
 
@@ -532,9 +641,121 @@ def employee_dashboard(request):
     employee = get_object_or_404(EmployeeProfile.objects.select_related("user"), user=request.user, is_active=True)
     applications = (
         GatePassApplication.objects.filter(assigned_officer=employee)
-        .select_related("worker", "worker__vendor", "worker__vendor__user", "issued_pass")
+        .select_related("worker", "worker__vendor", "worker__vendor__user", "issued_pass", "renewed_pass")
         .order_by("-created_at")
     )
+    today = timezone.localdate()
+    horizon = today + timedelta(days=7)
+    latest_officer_app_id = GatePassApplication.objects.filter(
+        worker_id=OuterRef("worker_id"), assigned_officer=employee
+    ).order_by("-created_at", "-pk").values("pk")[:1]
+    latest_officer_pass_number = GatePass.objects.filter(
+        application__worker_id=OuterRef("worker_id"),
+        application__assigned_officer=employee,
+    ).order_by("-issued_at", "-pk").values("pass_number")[:1]
+    officer_assignments = (
+        WorkerAssignment.objects.select_related(
+            "worker", "party", "truck", "officer_in_charge__user"
+        )
+        .filter(
+            Q(officer_in_charge=employee)
+            | Q(worker__pass_applications__assigned_officer=employee)
+        )
+        .distinct()
+        .annotate(
+            officer_application_id=Subquery(latest_officer_app_id),
+            officer_pass_number=Subquery(latest_officer_pass_number),
+        )
+        .filter(status=WorkerAssignment.Status.ACTIVE, valid_until__isnull=False)
+    )
+    officer_passes = (
+        GatePass.objects.select_related(
+            "application__worker",
+            "application__assignment__party",
+            "application__assignment__truck",
+        )
+        .filter(application__assigned_officer=employee, is_active=True)
+    )
+
+    def _days_exceeded(valid_until):
+        if not valid_until:
+            return 0
+        return max((today - valid_until).days, 0)
+
+    def _days_left(valid_until):
+        if not valid_until:
+            return 0
+        return max((valid_until - today).days, 0)
+
+    def _build_due_rows(assignments_qs, status_label, expired):
+        rows = []
+        seen_application_ids = set()
+        seen_assignment_ids = set()
+        for a in assignments_qs:
+            seen_assignment_ids.add(a.pk)
+            if a.officer_application_id:
+                seen_application_ids.add(a.officer_application_id)
+            rows.append(
+                {
+                    "worker": a.worker,
+                    "party": a.party,
+                    "truck": a.truck,
+                    "valid_until": a.valid_until,
+                    "card_type": a.get_card_type_display(),
+                    "application_id": a.officer_application_id,
+                    "pass_number": a.officer_pass_number,
+                    "order_number": a.order_number,
+                    "status": status_label,
+                    "days_exceeded": _days_exceeded(a.valid_until) if expired else 0,
+                    "days_left": _days_left(a.valid_until) if not expired else 0,
+                }
+            )
+        if expired:
+            due_passes = officer_passes.filter(valid_until__lt=today).order_by("valid_until", "-issued_at")
+        else:
+            due_passes = officer_passes.filter(
+                valid_until__gte=today, valid_until__lte=horizon
+            ).order_by("valid_until", "-issued_at")
+        for gp in due_passes:
+            assignment = gp.application.assignment
+            if gp.application_id in seen_application_ids:
+                continue
+            if assignment and assignment.pk in seen_assignment_ids:
+                continue
+            if gp.application_id:
+                seen_application_ids.add(gp.application_id)
+            if assignment:
+                seen_assignment_ids.add(assignment.pk)
+            rows.append(
+                {
+                    "worker": gp.application.worker,
+                    "party": assignment.party if assignment else None,
+                    "truck": assignment.truck if assignment else None,
+                    "valid_until": gp.valid_until,
+                    "card_type": assignment.get_card_type_display() if assignment else "—",
+                    "application_id": gp.application_id,
+                    "pass_number": gp.pass_number,
+                    "order_number": assignment.order_number if assignment else "",
+                    "status": status_label,
+                    "days_exceeded": _days_exceeded(gp.valid_until) if expired else 0,
+                    "days_left": _days_left(gp.valid_until) if not expired else 0,
+                }
+            )
+        return rows
+
+    expired_cards = _build_due_rows(
+        officer_assignments.filter(valid_until__lt=today).order_by("valid_until", "-pk"),
+        "EXPIRED",
+        True,
+    )
+    expiring_cards = _build_due_rows(
+        officer_assignments.filter(
+            valid_until__gte=today, valid_until__lte=horizon
+        ).order_by("valid_until", "-pk"),
+        "EXPIRING SOON",
+        False,
+    )
+
     return render(
         request,
         "accounts/employee_dashboard.html",
@@ -546,6 +767,11 @@ def employee_dashboard(request):
             "approved_applications": applications.filter(status=GatePassApplication.Status.APPROVED).count(),
             "rejected_applications": applications.filter(status=GatePassApplication.Status.REJECTED).count(),
             "recent_applications": applications[:5],
+            "today": today,
+            "expired_cards": expired_cards,
+            "expiring_cards": expiring_cards,
+            "expired_card_count": len(expired_cards),
+            "expiring_card_count": len(expiring_cards),
         },
     )
 
@@ -601,18 +827,13 @@ def employee_application_detail(request, application_id):
         GatePassApplication.objects.select_related(
             "worker", "worker__vendor", "worker__vendor__user",
             "assigned_officer", "reviewed_by", "assignment",
+            "issued_pass", "renewed_pass",
         ).prefetch_related("worker__documents", "reviews__reviewed_by"),
         pk=application_id,
         assigned_officer=employee,
     )
     worker = application.worker
-    issued_pass = GatePass.objects.filter(application=application).first()
-
-    try:
-        aadhaar_number = worker.get_aadhaar_number()
-    except Exception:
-        logger.exception("Unable to decrypt worker ID for assigned application %s.", application.pk)
-        aadhaar_number = None
+    issued_pass = application.effective_pass
 
     return render(
         request,
@@ -635,7 +856,6 @@ def employee_application_detail(request, application_id):
                 if application.requested_start_date and application.requested_end_date
                 else None
             ),
-            "aadhaar_number": aadhaar_number,
         },
     )
 
@@ -716,7 +936,9 @@ def employee_review_application(request, application_id):
     try:
         with transaction.atomic():
             application = get_object_or_404(
-                GatePassApplication.objects.select_for_update().select_related("worker", "assigned_officer", "assignment__party"),
+                GatePassApplication.objects.select_for_update().select_related(
+                    "worker", "assigned_officer", "assignment__party", "renewed_pass"
+                ),
                 pk=application_id,
                 assigned_officer=employee,
             )
@@ -748,13 +970,36 @@ def employee_review_application(request, application_id):
                     return redirect("employee_application_detail", application_id=application_id)
 
                 new_status = GatePassApplication.Status.APPROVED
-                GatePass.objects.create(
-                    application=application,
-                    valid_from=start_date,
-                    valid_until=end_date,
-                    issued_by=request.user,
-                    is_active=True,
-                )
+                if application.renewed_pass_id:
+                    locked_pass = GatePass.objects.select_for_update().get(
+                        pk=application.renewed_pass_id
+                    )
+                    locked_pass.valid_from = start_date
+                    locked_pass.valid_until = end_date
+                    locked_pass.issued_by = request.user
+                    locked_pass.is_active = True
+                    locked_pass.save(
+                        update_fields=["valid_from", "valid_until", "issued_by", "is_active"]
+                    )
+                else:
+                    GatePass.objects.create(
+                        application=application,
+                        valid_from=start_date,
+                        valid_until=end_date,
+                        issued_by=request.user,
+                        is_active=True,
+                    )
+                if application.assignment_id:
+                    assignment_updates = {
+                        "valid_from": start_date,
+                        "valid_until": end_date,
+                        "status": WorkerAssignment.Status.ACTIVE,
+                    }
+                    if application.assigned_officer_id:
+                        assignment_updates["officer_in_charge_id"] = application.assigned_officer_id
+                    WorkerAssignment.objects.filter(pk=application.assignment_id).update(
+                        **assignment_updates
+                    )
                 success_message = "Application approved. Gate pass has been issued."
             elif decision == GatePassReview.Decision.REJECTED:
                 new_status = GatePassApplication.Status.REJECTED
@@ -795,17 +1040,22 @@ def employee_review_application(request, application_id):
 def vendor_worker_apply_pass(request):
     vendor = _get_active_vendor(request)
     existing_worker = None
-    aadhaar = request.POST.get("aadhaar_number", "").strip() if request.method == "POST" else ""
+    existing_pass = None
+    aadhaar_token = (
+        request.POST.get("aadhaar_encrypted", "").strip() if request.method == "POST" else ""
+    )
 
-    if request.method == "POST" and aadhaar:
+    if request.method == "POST" and aadhaar_token:
         try:
-            lookup_hash = _aadhaar_lookup_hash(aadhaar)
+            lookup_hash = _aadhaar_lookup_hash(aadhaar_token)
             matches = Worker.objects.filter(vendor=vendor, aadhaar_lookup_hash=lookup_hash)
             if matches.count() > 1:
                 raise ValidationError("Multiple worker records match this ID. Contact the administrator.")
             existing_worker = matches.first()
             if existing_worker and not existing_worker.is_active:
                 raise ValidationError("This worker is inactive. Contact the administrator.")
+            if existing_worker:
+                existing_pass = GatePass.latest_for_worker(existing_worker)
         except (ValueError, RuntimeError, ValidationError) as exc:
             worker_form = WorkerForm(request.POST, request.FILES, vendor=vendor)
             worker_form.add_error("aadhaar_number", str(exc))
@@ -844,7 +1094,7 @@ def vendor_worker_apply_pass(request):
                     supporting_doc = request.FILES.get("supporting_doc")
                     if supporting_doc:
                         WorkerDocument.objects.create(
-                            worker=saved_worker,
+                            worker=worker,
                             document_type=WorkerDocument.DocumentTypes.OTHER,
                             document=supporting_doc,
                             original_filename=supporting_doc.name,
@@ -881,11 +1131,19 @@ def vendor_worker_apply_pass(request):
                         purpose=pass_data["purpose"],
                         requested_start_date=pass_data["requested_start_date"],
                         requested_end_date=pass_data["requested_end_date"],
+                        renewed_pass=existing_pass,
                         status=GatePassApplication.Status.PENDING,
                         submitted_at=timezone.now(),
                     )
 
-                messages.success(request, f"Worker saved and gate-pass application #{application.pk} submitted.")
+                if existing_pass:
+                    messages.success(
+                        request,
+                        f"Worker updated and pass renewal application #{application.pk} submitted "
+                        f"for existing pass {existing_pass.pass_number}. The same pass number will be retained.",
+                    )
+                else:
+                    messages.success(request, f"Worker saved and gate-pass application #{application.pk} submitted.")
                 return redirect("card_list", card_group=_card_group_for_worker(worker))
             except (ValidationError, ValueError) as exc:
                 worker_form.add_error(None, exc)
@@ -910,168 +1168,46 @@ def vendor_worker_apply_pass(request):
 @role_required(User.Roles.VENDOR)
 def vendor_worker_detail(request, worker_id):
     vendor = _get_active_vendor(request)
-    worker = get_object_or_404(Worker.objects.prefetch_related("documents"), pk=worker_id, vendor=vendor)
-    return render(request, "accounts/vendor_worker_detail.html", {"vendor": vendor, "worker": worker})
-
-
-@login_required
-@role_required(User.Roles.VENDOR)
-def vendor_worker_edit(request, worker_id):
-    vendor = _get_active_vendor(request)
     worker = get_object_or_404(
         Worker.objects.prefetch_related(
+            "documents",
             "assignments__party",
             "assignments__truck",
             "assignments__officer_in_charge__user",
             "pass_applications__issued_pass",
+            "pass_applications__renewed_pass",
         ),
         pk=worker_id,
         vendor=vendor,
     )
-
     latest_assignment = (
         worker.assignments.select_related("party", "truck", "officer_in_charge__user")
         .order_by("-created_at", "-pk")
         .first()
     )
-    latest_application = (
-        worker.pass_applications.select_related("assigned_officer__user", "issued_pass")
-        .order_by("-created_at", "-pk")
-        .first()
-    )
-    officers = EmployeeProfile.objects.filter(
-        is_active=True, user__is_active=True, user__role=User.Roles.EMPLOYEE
-    ).select_related("user")
-
-    today = timezone.localdate()
-    default_start = (
-        max(today, latest_application.requested_end_date + timedelta(days=1))
-        if latest_application and latest_application.requested_end_date
-        else today
-    )
-    default_end = default_start + timedelta(days=29)
-    default_officer_id = (
-        latest_application.assigned_officer_id
-        if latest_application and latest_application.assigned_officer_id
-        else (latest_assignment.officer_in_charge_id if latest_assignment else "")
-    )
-    default_pass_type = (
-        latest_application.pass_type
-        if latest_application and latest_application.pass_type
-        else GatePassApplication.PassTypes.TEMPORARY
-    )
-    default_purpose = (
-        latest_application.purpose
-        if latest_application and latest_application.purpose
-        else f"Pass renewal for {worker.full_name} ({worker.worker_code})"
-    )
-
-    if request.method == "POST":
-        form = WorkerForm(request.POST, request.FILES, instance=worker, vendor=vendor)
-        renew_enabled = request.POST.get("renew_pass") == "1"
-        renew_officer = None
-        renew_start = None
-        renew_end = None
-        renew_pass_type = request.POST.get("renew_pass_type") or default_pass_type
-        renew_purpose = (request.POST.get("renew_purpose") or "").strip() or default_purpose
-        renew_errors = []
-
-        if renew_enabled:
-            officer_id = request.POST.get("renew_officer") or ""
-            renew_officer = (
-                EmployeeProfile.objects.filter(
-                    pk=officer_id, is_active=True, user__is_active=True, user__role=User.Roles.EMPLOYEE
-                )
-                .select_related("user")
-                .first()
-            )
-            if not renew_officer:
-                renew_errors.append("Select an assigned officer to approve the pass renewal.")
-            if renew_pass_type not in dict(GatePassApplication.PassTypes.choices):
-                renew_pass_type = GatePassApplication.PassTypes.TEMPORARY
-            try:
-                renew_start = date.fromisoformat(request.POST.get("renew_start_date", ""))
-                renew_end = date.fromisoformat(request.POST.get("renew_end_date", ""))
-                if renew_start < today:
-                    renew_errors.append("Renewal start date cannot be in the past.")
-                if renew_end < renew_start:
-                    renew_errors.append("Renewal end date cannot be before start date.")
-                if (renew_end - renew_start).days + 1 > 30:
-                    renew_errors.append("Maximum gate pass validity is 1 month (30 days) per application.")
-            except ValueError:
-                renew_errors.append("Enter valid renewal start and end dates.")
-
-        if form.is_valid() and not renew_errors:
-            with transaction.atomic():
-                saved_worker = form.save()
-                form.save_m2m()
-
-                if renew_enabled:
-                    linked_party = latest_assignment.party if latest_assignment else None
-                    if subject_is_blocked(saved_worker, linked_party, renew_start, renew_end):
-                        messages.error(
-                            request,
-                            "Cannot submit renewal: this worker or party is currently blacklisted or suspended.",
-                        )
-                        return redirect("vendor_worker_edit", worker_id=saved_worker.pk)
-
-                    new_app = GatePassApplication.objects.create(
-                        worker=saved_worker,
-                        assignment=latest_assignment,
-                        assigned_officer=renew_officer,
-                        pass_type=renew_pass_type,
-                        purpose=renew_purpose,
-                        requested_start_date=renew_start,
-                        requested_end_date=renew_end,
-                        status=GatePassApplication.Status.PENDING,
-                        submitted_at=timezone.now(),
-                    )
-                    messages.success(
-                        request,
-                        f"Worker updated and renewal application #{new_app.pk} sent to {renew_officer.user.full_name}.",
-                    )
-                else:
-                    messages.success(request, "Worker information updated successfully.")
-
-            return redirect("card_list", card_group=_card_group_for_worker(saved_worker))
-
-        for err in renew_errors:
-            messages.error(request, err)
-    else:
-        form = WorkerForm(instance=worker, vendor=vendor)
-
-    latest_issued_pass = (
-        latest_application.issued_pass
-        if latest_application
-        and latest_application.status == GatePassApplication.Status.APPROVED
-        and getattr(latest_application, "issued_pass", None)
-        and latest_application.issued_pass.is_active
-        else None
-    )
-
-    is_driver = worker.worker_type in ("DRIVER", "BOTH")
+    latest_licence = worker.driving_licences.order_by("-created_at", "-pk").first()
+    latest_medical = worker.medical_records.order_by("-created_at", "-pk").first()
+    latest_verification = worker.verifications.order_by("-created_at", "-pk").first()
     return render(
         request,
-        "accounts/vendor_worker_form.html",
+        "accounts/vendor_worker_detail.html",
         {
-            "form": form,
-            "is_driver": is_driver,
-            "page_title": "Edit Driver" if is_driver else "Edit Worker",
-            "button_text": "Update Driver" if is_driver else "Update Worker",
             "vendor": vendor,
             "worker": worker,
             "latest_assignment": latest_assignment,
-            "latest_application": latest_application,
-            "latest_issued_pass": latest_issued_pass,
-            "officers": officers,
-            "pass_types": GatePassApplication.PassTypes.choices,
-            "default_start": default_start.isoformat(),
-            "default_end": default_end.isoformat(),
-            "default_officer_id": default_officer_id,
-            "default_pass_type": default_pass_type,
-            "default_purpose": default_purpose,
+            "latest_licence": latest_licence,
+            "latest_medical": latest_medical,
+            "latest_verification": latest_verification,
         },
     )
+
+
+@login_required
+@role_required(User.Roles.VENDOR)
+def vendor_worker_edit(request, worker_id):
+    from .operations import transactions as ops_transactions
+
+    return ops_transactions.admin_worker_create(request, worker_id=worker_id)
 
 
 @login_required
@@ -1113,13 +1249,17 @@ def vendor_worker_document_upload(request, worker_id):
 @require_GET
 def vendor_worker_aadhaar_lookup(request):
     vendor = _get_active_vendor(request)
-    aadhaar_number = request.GET.get("aadhaar") or request.GET.get("aadhaar_number") or ""
+    aadhaar_token = (
+        request.GET.get("token")
+        or request.GET.get("aadhaar_encrypted")
+        or request.GET.get("aadhaar")
+        or ""
+    )
     try:
-        lookup_hash = _aadhaar_lookup_hash(aadhaar_number)
+        token = normalize_token(aadhaar_token)
+        lookup_hash = _aadhaar_lookup_hash(token)
     except ValueError as exc:
         return JsonResponse({"success": False, "found": False, "message": str(exc)}, status=400)
-    except RuntimeError:
-        return JsonResponse({"success": False, "found": False, "message": "ID lookup is not configured."}, status=500)
 
     matches = Worker.objects.filter(vendor=vendor, aadhaar_lookup_hash=lookup_hash)
     if matches.count() > 1:
@@ -1131,10 +1271,14 @@ def vendor_worker_aadhaar_lookup(request):
     if not worker:
         return JsonResponse({"success": True, "found": False, "message": "No existing worker found."})
 
+    existing_pass = GatePass.latest_for_worker(worker)
+    current_application = existing_pass.current_application if existing_pass else None
+
     return JsonResponse({
         "success": True,
         "found": True,
         "message": "Existing worker found.",
+        "has_photo": bool(worker.photo),
         "worker": {
             "id": worker.pk,
             "worker_code": worker.worker_code,
@@ -1155,6 +1299,28 @@ def vendor_worker_aadhaar_lookup(request):
             "emergency_contact_mobile": worker.emergency_contact_mobile,
             "aadhaar_last4": worker.aadhaar_last4,
         },
+        "latest_pass": (
+            {
+                "id": existing_pass.pk,
+                "pass_number": existing_pass.pass_number,
+                "valid_from": existing_pass.valid_from.isoformat(),
+                "valid_until": existing_pass.valid_until.isoformat(),
+                "is_active": existing_pass.is_active,
+            }
+            if existing_pass
+            else None
+        ),
+        "latest_application": (
+            {
+                "id": current_application.pk,
+                "assignment_id": current_application.assignment_id or "",
+                "assigned_officer_id": current_application.assigned_officer_id or "",
+                "pass_type": current_application.pass_type or "",
+                "purpose": current_application.purpose or "",
+            }
+            if current_application
+            else None
+        ),
     })
 
 
@@ -1181,16 +1347,53 @@ def vendor_worker_photo(request, worker_id):
     return _file_response(worker.photo, content_type=content_type, not_found_msg="Worker photograph not found.")
 
 
+from pathlib import Path
+
+from django.conf import settings
+from django.http import HttpResponse, Http404
+
+
+def _serve_bundled_js(filename):
+    """Return a JS file bundled in the project's static/js directory.
+
+    Serving these through a Django view (instead of relying on /static/)
+    keeps them working on cPanel Passenger hosting where /static/ may not
+    be aliased to the project or collectstatic may not have been run.
+    """
+    js_path = Path(settings.BASE_DIR) / "static" / "js" / filename
+    try:
+        content = js_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise Http404("JavaScript asset not found.") from exc
+    response = HttpResponse(content, content_type="application/javascript; charset=utf-8")
+    response["Cache-Control"] = "public, max-age=300"
+    return response
+
+
+def aadhaar_crypto_js(request):
+    return _serve_bundled_js("aadhaar_crypto.js")
+
+
+def form_validation_js(request):
+    return _serve_bundled_js("form_validation.js")
+
+
 # =========================================================
 # GATE PASS PDF
 # =========================================================
 
 @login_required
-@role_required(User.Roles.VENDOR, User.Roles.EMPLOYEE)
+@role_required(User.Roles.ADMIN, User.Roles.VENDOR, User.Roles.EMPLOYEE)
 def gate_pass_pdf(request, pass_id):
+    """Render a printable gate pass page.
+
+    The pass is built in the browser from JSON data so no server-side PDF
+    library is required. The page provides a print / save-as-PDF action.
+    """
     gate_pass = get_object_or_404(
         GatePass.objects.select_related(
             "application__worker__vendor__user",
+            "application__assignment",
             "application__assigned_officer__user",
             "issued_by",
         ),
@@ -1198,14 +1401,19 @@ def gate_pass_pdf(request, pass_id):
         is_active=True,
         application__status=GatePassApplication.Status.APPROVED,
     )
-    application = gate_pass.application
+    application = gate_pass.current_application
     worker = application.worker
     vendor = worker.vendor
 
     if request.user.is_superuser or request.user.role == User.Roles.ADMIN:
         pass
     elif request.user.role == User.Roles.VENDOR:
-        get_object_or_404(VendorProfile, pk=vendor.pk, user=request.user, status=VendorProfile.Status.ACTIVE)
+        get_object_or_404(
+            VendorProfile,
+            pk=vendor.pk,
+            user=request.user,
+            status=VendorProfile.Status.ACTIVE,
+        )
     elif request.user.role == User.Roles.EMPLOYEE:
         employee = get_object_or_404(EmployeeProfile, user=request.user, is_active=True)
         if application.assigned_officer_id != employee.pk:
@@ -1213,88 +1421,17 @@ def gate_pass_pdf(request, pass_id):
     else:
         raise Http404("Gate pass not available.")
 
-    worker_photo_data = ""
-    if worker.photo:
-        try:
-            with worker.photo.open("rb") as photo_file:
-                photo_bytes = photo_file.read()
-            mime_type, _ = mimetypes.guess_type(worker.photo.name)
-            if mime_type not in ("image/jpeg", "image/png"):
-                mime_type = "image/jpeg"
-            worker_photo_data = f"data:{mime_type};base64,{base64.b64encode(photo_bytes).decode('ascii')}"
-        except (FileNotFoundError, OSError, ValueError):
-            logger.exception("Could not read worker photo. Worker ID: %s", worker.pk)
-
-    has_medical_certificate = worker.documents.filter(
-        document_type=WorkerDocument.DocumentTypes.MEDICAL_FITNESS
-    ).exists()
-
-    context = {
-        "gate_pass": gate_pass,
-        "application": application,
-        "worker": worker,
-        "vendor": vendor,
-        "officer": application.assigned_officer,
-        "worker_photo_data": worker_photo_data,
-        "has_medical_certificate": has_medical_certificate,
-        "generated_at": timezone.localtime(),
-    }
-
-    try:
-        from weasyprint import HTML
-        html_response = render(request, "accounts/gate_pass_pdf.html", context)
-        pdf_bytes = HTML(
-            string=html_response.content.decode("utf-8"),
-            base_url=request.build_absolute_uri("/"),
-        ).write_pdf()
-    except ImportError:
-        logger.exception("WeasyPrint is not installed.")
-        messages.error(request, "PDF generation is not configured. Contact the administrator.")
-        return redirect("card_list", card_group=_card_group_for_worker(worker))
-    except Exception:
-        logger.exception("Gate pass PDF generation failed. Pass ID: %s", gate_pass.pk)
-        messages.error(request, "Unable to generate the gate pass PDF. Please try again.")
-        return redirect("card_list", card_group=_card_group_for_worker(worker))
-
-    filename = f"{gate_pass.pass_number}.pdf"
     mode = request.GET.get("mode", "view").strip().lower()
-
-    if mode == "print":
-        encoded_pdf = base64.b64encode(pdf_bytes).decode("ascii")
-        print_page = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Print Gate Pass</title>
-    <style>
-        html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; font-family: Arial, sans-serif; }}
-        .toolbar {{ padding: 12px; text-align: center; background: #f1f5f9; }}
-        button {{ padding: 10px 22px; border: 0; border-radius: 6px; background: #07539b; color: white; font-weight: bold; cursor: pointer; }}
-        iframe {{ display: block; width: 100%; height: calc(100% - 50px); border: 0; }}
-        @media print {{ .toolbar {{ display: none; }} iframe {{ width: 100%; height: 100%; }} }}
-    </style>
-</head>
-<body>
-    <div class="toolbar"><button onclick="printPass()">Print Gate Pass</button></div>
-    <iframe id="passFrame"></iframe>
-    <script>
-        const pdfData = "{encoded_pdf}";
-        const bytes = Uint8Array.from(atob(pdfData), c => c.charCodeAt(0));
-        const frame = document.getElementById("passFrame");
-        frame.src = URL.createObjectURL(new Blob([bytes], {{ type: "application/pdf" }}));
-        function printPass() {{ frame.contentWindow.focus(); frame.contentWindow.print(); }}
-        frame.onload = () => setTimeout(printPass, 1000);
-    </script>
-</body>
-</html>"""
-        response = HttpResponse(print_page, content_type="text/html")
-        response["Cache-Control"] = "private, no-store"
-        response["X-Content-Type-Options"] = "nosniff"
-        return response
-
-    disposition = "attachment" if mode == "download" else "inline"
-    response = HttpResponse(pdf_bytes, content_type="application/pdf")
-    response["Content-Disposition"] = f'{disposition}; filename="{filename}"'
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return render(
+        request,
+        "accounts/gate_pass_pdf.html",
+        {
+            "gate_pass": gate_pass,
+            "application": application,
+            "worker": worker,
+            "vendor": vendor,
+            "pass_data": build_gate_pass_data(gate_pass, application),
+            "auto_print": mode in {"print", "download"},
+            "page_mode": mode,
+        },
+    )

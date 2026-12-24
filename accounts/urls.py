@@ -15,6 +15,11 @@ urlpatterns = [
     path('', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('register/', views.register_vendor, name='register_vendor'),
+    path('register/activate/<str:uidb64>/<str:token>/', views.activate_vendor, name='activate_vendor'),
+
+    # Browser JS served through Django (works even if /static/ is not aliased)
+    path('js/aadhaar-crypto.js', views.aadhaar_crypto_js, name='aadhaar_crypto_js'),
+    path('js/form-validation.js', views.form_validation_js, name='form_validation_js'),
 
     # Password recovery
     path('password/forgot/', views.forgot_password, name='forgot_password'),
@@ -70,6 +75,7 @@ urlpatterns = [
     path('portal/masters/parties/<int:party_id>/edit/', ops_masters.party_form, name='party_edit'),
     path('portal/masters/parties/<int:party_id>/toggle/', ops_masters.party_toggle, name='party_toggle'),
     path('portal/masters/parties/<int:party_id>/approve/', ops_masters.party_approve, name='party_approve'),
+    path('portal/masters/parties/<int:party_id>/users/add/', ops_masters.party_add_user, name='party_add_user'),
     path('portal/masters/parties/<int:party_id>/trucks/', ops_masters.party_trucks_ajax, name='party_trucks_ajax'),
 
     path('portal/masters/tt/', ops_masters.tt_list, name='tt_list'),
@@ -111,7 +117,7 @@ urlpatterns = [
     path('portal/vendor/workers/aadhaar-lookup/', views.vendor_worker_aadhaar_lookup, name='vendor_worker_aadhaar_lookup'),
     path('portal/vendor/workers/apply-pass/', ops_transactions.admin_worker_create, name='vendor_worker_apply_pass'),
     path('portal/vendor/workers/<int:worker_id>/', views.vendor_worker_detail, name='vendor_worker_detail'),
-    path('portal/vendor/workers/<int:worker_id>/edit/', views.vendor_worker_edit, name='vendor_worker_edit'),
+    path('portal/vendor/workers/<int:worker_id>/edit/', ops_transactions.admin_worker_create, name='vendor_worker_edit'),
     path('portal/vendor/workers/<int:worker_id>/toggle-status/', views.vendor_worker_toggle_status, name='vendor_worker_toggle_status'),
     path('portal/vendor/workers/<int:worker_id>/documents/upload/', views.vendor_worker_document_upload, name='vendor_worker_document_upload'),
     path('portal/vendor/workers/<int:worker_id>/documents/<int:document_id>/download/', views.vendor_worker_document_download, name='vendor_worker_document_download'),
